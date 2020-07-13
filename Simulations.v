@@ -289,11 +289,11 @@ Lemma tensor_product_assoc : forall g h i,
 Admitted.
 
 Lemma tensor_product_id_r : forall g,
-  tensor_product g (indiscrete (t 0)) == g.
+  tensor_product g (indiscrete (Fin.t 0)) == g.
 Admitted.
 
 Lemma tensor_product_id_l : forall g,
-  tensor_product (indiscrete (t 0)) g == g.
+  tensor_product (indiscrete (Fin.t 0)) g == g.
 Proof.
   intro.
   eapply isomorphic_trans.
@@ -468,7 +468,7 @@ Proof.
 Qed.
 
 Fixpoint tensor_product_multi (gs : list state) : state := match gs with
-  | [] => indiscrete (t 0)
+  | [] => indiscrete (Fin.t 0)
   | g :: gs' => tensor_product g (tensor_product_multi gs')
 end.
 
@@ -505,16 +505,16 @@ Proof.
   (* a mess, unless I can define substate_isomorphic better *)
 Admitted.
 
-Definition inj_0 (S : Set) : t 0 >-> S.
+Definition inj_0 (S : Set) : Fin.t 0 >-> S.
 Proof.
-  apply Injection with (f_inj := fun x : t 0 => match x with end).
+  apply Injection with (f_inj := fun x : Fin.t 0 => match x with end).
   intro.
   invert x.
 Defined.
 
 Lemma all_simulate_empty : forall class,
   (exists g, class g) ->
-  class ~~> indiscrete (t 0).
+  class ~~> indiscrete (Fin.t 0).
 Proof.
   invert 1.
   eapply Simulatesisomorphic.

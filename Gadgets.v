@@ -457,18 +457,13 @@ Proof.
         [intros; apply SLClosureExtends | ..] | ..]; eauto.
 Qed.
 
-(* type with n elements *)
-Inductive t : nat -> Set :=
-  | F1 : forall {n}, t (S n)  
-  | FS : forall {n}, t n -> t (S n).
-
 (* indiscrete (i.e. maximally-connected) gadget with locations S *)
 Definition indiscrete (S : Set) : state.
 Proof.
   eapply State with (locs := S) (legal := fun _ => True); easy.
 Defined.
 
-Example wire := indiscrete (t 2).
+Example wire := indiscrete (Fin.t 2).
 
 Lemma indiscrete_legal : forall S X, indiscrete S X.
 Proof. easy. Qed.
