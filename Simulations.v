@@ -104,6 +104,10 @@ Proof.
   eassumption.
 Qed.
 
+Hint Extern 1 =>
+  match goal with
+  | [ |- _ [] ] => apply Hne
+  end : core.
 
 Definition tensor_product (g g' : state) : state.
 Proof.
@@ -114,14 +118,14 @@ Proof.
     induct 1.
     cases X; eauto; discriminate.
     cases X; [cases Y | .. ]; try discriminate; invert x.
-    constructor; [apply (Hne g) | apply (Hne g')].
+    eauto.
     constructor.
     apply interleave_nonempty_l in H.
     eapply IHinterleave with (g0 := traverse g [a] H); eauto.
     apply step_pr, (Hpr g).
     
     cases X; [cases Y | .. ]; try discriminate; invert x.
-    constructor; [apply (Hne g) | apply (Hne g')].
+    eauto.
     constructor.
     apply interleave_nonempty_r in H.
     eapply IHinterleave with (g'0 := traverse g' [a] H); eauto.
