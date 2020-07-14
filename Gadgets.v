@@ -11,23 +11,40 @@ Arguments traversal : clear implicits.
 
 Notation traversal_seq A := (list (traversal A)).
 
+Inductive replace {L : Set} (A B : list L) : list L -> list L -> Prop :=
+| ReplaceDo :
+    replace A B A B
+| ReplaceCons : forall x X Y,
+    replace A B X Y
+    -> replace A B (x :: X) (x :: Y)
+| ReplaceAppL : forall Z X Y,
+    replace A B X Y
+    -> replace A B (Z ++ X) (Z ++ Y)
+| ReplaceAppR : forall Z X Y,
+    replace A B X Y
+    -> replace A B (X ++ Z) (Y ++ Z).
+
 (* conditions for gadgethood *)
 Definition prefix_closed {L} (T : list L -> Prop) : Prop := 
   forall (X Y: list L), 
   T (X ++ Y) -> T(X).
 
 Definition transitive {L} (T : traversal_seq L -> Prop) : Prop := 
-  forall (X Y: traversal_seq L) (a b c : L), 
-  T (X ++ (Traversal a b) :: (Traversal b c) :: Y) 
-  -> T (X ++ (Traversal a c) :: Y).
+  forall (X Y: traversal_seq L) (a b c : L),
+  replace [Traversal a b ; Traversal b c] [Traversal a c] X Y ->
+  T X ->
+  T Y.
 
 Definition self_loops {L} (T : traversal_seq L -> Prop) : Prop := 
   forall (X Y: traversal_seq L) (a : L), 
-  T (X ++ Y) -> T (X ++ (Traversal a a) :: Y).
+  replace [] [Traversal a a] X Y ->
+  T X ->
+  T Y.
 
 Definition non_empty {L} (T : traversal_seq L -> Prop) : Prop := 
   T nil.
 
+Hint Constructors replace : core.
 Hint Unfold prefix_closed transitive self_loops non_empty : core.
 
 Record state : Type := State {
@@ -54,19 +71,13 @@ Qed.
 Lemma step_sl : forall {L : Set} (T : traversal_seq L -> Prop) t,
   self_loops T -> self_loops (step T t).
 Proof.
-  unfold self_loops, step.
-  intros.
-  rewrite app_assoc in *.
-  eapply H, H0.
+  eauto.
 Qed.
 
 Lemma step_tr : forall {L : Set} (T : traversal_seq L -> Prop) t,
   transitive T -> transitive (step T t).
 Proof.
-  unfold transitive, step.
-  intros.
-  rewrite app_assoc in *.
-  eapply H, H0.
+  eauto.
 Qed.
 
 Lemma step_pr : forall {L : Set} (T : traversal_seq L -> Prop) t,
@@ -74,7 +85,7 @@ Lemma step_pr : forall {L : Set} (T : traversal_seq L -> Prop) t,
 Proof.
   unfold prefix_closed; unfold step; simplify.
   rewrite app_assoc in *.
-  eapply H, H0.
+  eauto.
 Qed.
 
 Lemma step_ne : forall {L : Set} (T : traversal_seq L -> Prop) t,
@@ -234,6 +245,7 @@ Proof.
   equality.
 Qed.
 
+
 (* closure under prefixes *)
 Inductive prefix_closed_closure {L : Set} (T : traversal_seq L -> Prop) : traversal_seq L -> Prop :=
   | PrClosureExtends : forall X, T X -> prefix_closed_closure T X
@@ -267,8 +279,10 @@ Qed.
 (* closure under adding self-loops *)
 Inductive self_loop_closure {L : Set} (T : traversal_seq L -> Prop) : traversal_seq L -> Prop :=
   | SLClosureExtends : forall X, T X -> self_loop_closure T X
-  | SLClosureAddLoop : forall X Y a, self_loop_closure T (X ++ Y) -> self_loop_closure T (X ++ Traversal a a :: Y)
-.
+  | SLClosureAddLoop : forall X Y a,
+      replace [] [Traversal a a] X Y ->
+      self_loop_closure T X ->
+      self_loop_closure T Y.
 
 Hint Constructors self_loop_closure : core.
 
@@ -294,11 +308,12 @@ Proof.
 Qed.
 
 (* transitive closure *)
-Inductive transitive_closure {L : Set} (T : traversal_seq L -> Prop) : traversal_seq L -> Prop :=
-  | TrClosureExtends : forall X, T X -> transitive_closure T X
-  | TrClosureContract : forall X Y a b c,
-      transitive_closure T (X ++ Traversal a b :: Traversal b c :: Y) ->
-      transitive_closure T (X ++ Traversal a c :: Y).
+Inductive transitive_closure {L : Set} (T : traversal_seq L -> Prop) (X : traversal_seq L) : Prop :=
+  | TrClosureExtends : T X -> transitive_closure T X
+  | TrClosureContract : forall Y a b c,
+    replace [Traversal a b ; Traversal b c] [Traversal a c] Y X ->
+    transitive_closure T Y ->
+    transitive_closure T X.
 
 Hint Constructors transitive_closure : core.
 
@@ -325,21 +340,8 @@ Qed.
 
 (* closures preserve other properties *)
 
-Inductive contract {L : Set} (A B : traversal_seq L) : traversal_seq L -> traversal_seq L -> Prop :=
-| ContractDo :
-    contract A B A B
-| ContractCons : forall x X Y,
-    contract A B X Y
-    -> contract A B (x :: X) (x :: Y)
-| ContractApp1 : forall Z X Y,
-    contract A B X Y
-    -> contract A B (Z ++ X) (Z ++ Y)
-| ContractApp2 : forall Z X Y,
-    contract A B X Y
-    -> contract A B (X ++ Z) (Y ++ Z).
-
-Lemma contract_decomp : forall L (A B X Y : traversal_seq L),
-    contract A B X Y
+Lemma replace_decomp : forall L (A B X Y : traversal_seq L),
+    replace A B X Y
     -> exists X1 X2, X = X1 ++ A ++ X2
                      /\ Y = X1 ++ B ++ X2.
 Proof.
@@ -355,20 +357,9 @@ Proof.
     repeat rewrite app_comm_cons; repeat rewrite app_assoc; eauto 6.
 Qed.
 
-Lemma contract_transitive : forall {L : Set} T a b c (X Y Z : traversal_seq L),
-    contract (Traversal a b :: Traversal b c :: Z) (Traversal a c :: Z) X Y
-    -> transitive_closure T X
-    -> transitive_closure T Y.
-Proof.
-  simplify.
-  apply contract_decomp in H; first_order; subst.
-  eapply TrClosureContract; simplify; eassumption.
-Qed.
-
-Hint Constructors contract : core.
-
 Hint Rewrite <- app_assoc : core.
 Hint Rewrite app_nil_r : core.
+
 
 Hint Extern 2 (@eq (traversal_seq _) _ _) =>
   autorewrite with core; reflexivity : core.
@@ -381,61 +372,133 @@ Ltac decompose_list :=
   | [ H : ?x ++ _ = _ :: _ |- _ ] =>
     is_var x; cases x; simpl in H; subst
   | [ H : _ ++ _ :: _ = _ ++ _ |- _ ] => apply common_decomposition in H; first_order; subst
+  | [ H : _ ++ _ = _ ++ _ :: _ |- _ ] => apply common_decomposition in H; first_order; subst
   end.
 
-Ltac preserves := eauto; repeat (decompose_list; eauto 6 using contract_transitive).
+Lemma tr_closure_preserves_sl' : forall {L} (T : traversal_seq L -> Prop), self_loops T ->
+  forall X, transitive_closure T X ->
+  forall Y a, replace [] [Traversal a a] X Y -> transitive_closure T Y.
+Proof. 
+  induct 1; eauto.
+  intros.
+  apply replace_decomp in H0; apply replace_decomp in H2; first_order; subst; simplify.
+(* questions: 
+  1: I seem to need this lemma because the order of quantifiers is wrong in tr_closure_preserves_sl for the induction. Is there a better way to do this?
+  2: Can I automate it better? The non-general parts seem to be (A) applying TlosureContract, (B) isolating [Traversal a c], and (C) isolating [Traversal a0 a0]
+  why can't they all be like pr_closure_preserves_*?
+*)
+  repeat decompose_list; simplify;
+  eapply TrClosureContract;
+  match goal with 
+    | [ |- context[Traversal a c :: ?x] ] => rewrite cons_app_1 with (X := x); eauto
+    | [ |- transitive_closure _ _] => simplify
+  end;
+  eapply IHtransitive_closure;
+  repeat match goal with
+    | [ |- context[?x :: ?y ++ Traversal a0 a0 :: _] ] => repeat rewrite (app_comm_cons y)
+    | [ |- context[?x ++ ?y ++ Traversal a0 a0 :: _] ] => repeat rewrite (app_assoc x)
+  end;
+  match goal with
+    | [ |- context[Traversal a0 a0 :: ?x] ] => rewrite (cons_app_1 _ x)
+  end;
+  match goal with
+    | [ |- replace _ _ _ (?x ++ [Traversal a0 a0] ++ ?y) ] => replace (x ++ y) with (x ++ [] ++ y) by equality
+  end;
+  eauto.
+Qed.
+
 
 Lemma tr_closure_preserves_sl : forall {L : Set} (T : traversal_seq L -> Prop),
   self_loops T -> self_loops (transitive_closure T).
 Proof.
-  unfold self_loops; induct 1; preserves.
+  eauto using tr_closure_preserves_sl'.
 Qed.
 
 Lemma tr_closure_preserves_pr : forall {L : Set} (T : traversal_seq L -> Prop),
   prefix_closed T -> prefix_closed (transitive_closure T).
 Proof.
-  unfold prefix_closed; induct 1; preserves.
+  unfold prefix_closed; induct 1; eauto.
+  
+  apply replace_decomp in H1; first_order; subst; simplify.
+  repeat decompose_list; eauto.
+  eapply TrClosureContract;
+  match goal with 
+    | [ |- context[Traversal a c :: ?x] ] => rewrite cons_app_1 with (X := x); eauto
+    | [ |- transitive_closure _ _] => simplify
+  end;
+  eauto.
 Qed.
 
-Lemma contract_self_loop : forall {L : Set} T a (X Y Z : traversal_seq L),
-    contract Z (Traversal a a :: Z) X Y
-    -> self_loop_closure T X
-    -> self_loop_closure T Y.
-Proof.
-  simplify.
-  apply contract_decomp in H; first_order; subst.
-  eapply SLClosureAddLoop; simplify; eassumption.
+Lemma sl_closure_preserves_tr' : forall {L} (T : traversal_seq L -> Prop), transitive T ->
+  forall X, self_loop_closure T X ->
+  forall Y a b c, replace [Traversal a b ; Traversal b c] [Traversal a c] X Y -> self_loop_closure T Y.
+Proof. 
+  induct 1; eauto.
+  intros.
+  apply replace_decomp in H0; apply replace_decomp in H2; first_order; subst; simplify.
+  repeat decompose_list; simplify; eauto;
+  eapply SLClosureAddLoop;
+  match goal with 
+    | [ |- context[Traversal a a :: ?x] ] => rewrite cons_app_1 with (X := x); eauto
+    | [ |- self_loop_closure _ _] => simplify
+  end;
+  eapply IHself_loop_closure;
+  repeat match goal with
+    | [ |- context[?x :: ?y ++ Traversal a0 c :: _] ] => repeat rewrite (app_comm_cons y)
+    | [ |- context[?x ++ ?y ++ Traversal a0 c :: _] ] => repeat rewrite (app_assoc x)
+  end;
+  repeat match goal with
+    | [ |- context[_ ++ ?a :: ?b :: ?x] ] => replace (a :: b :: x) with ([a; b] ++ x) by equality
+    | [ |- context[_ ++ _ :: ?x] ] => rewrite (cons_app_1 _ x)
+  end;
+  eauto.
 Qed.
-
-Ltac preserves ::= eauto; repeat (decompose_list; simplify; eauto 6 using contract_self_loop).
-
-Hint Extern 1 (self_loop_closure _ (?X ++ ?Y ++ _)) => rewrite (app_assoc X Y) : core.
 
 Lemma sl_closure_preserves_tr : forall {L : Set} (T : traversal_seq L -> Prop),
   transitive T -> transitive (self_loop_closure T).
 Proof.
-  unfold transitive; induct 1; preserves.
+  eauto using sl_closure_preserves_tr'.
 Qed.
 
 Lemma sl_closure_preserves_pr : forall {L : Set} (T : traversal_seq L -> Prop),
   prefix_closed T -> prefix_closed (self_loop_closure T).
 Proof.
-  unfold prefix_closed; induct 1; preserves.
+  unfold prefix_closed; induct 1; eauto.
+  
+  apply replace_decomp in H1; first_order; subst; simplify.
+  repeat decompose_list; eauto.
+  eapply SLClosureAddLoop;
+  match goal with 
+    | [ |- context[Traversal a a :: ?x] ] => rewrite cons_app_1 with (X := x); eauto
+    | [ |- self_loop_closure _ _] => simplify
+  end;
+  eauto.
 Qed.
 
-Hint Extern 1 (prefix_closed_closure _ ((?X ++ ?Y) ++ _)) =>
-  rewrite <- (app_assoc X Y); rewrite <- app_comm_cons : core.
+Lemma pr_closure_preserves_tr' : forall {L} (T : traversal_seq L -> Prop), transitive T ->
+  forall X, prefix_closed_closure T X ->
+  forall Y a b c, replace [Traversal a b ; Traversal b c] [Traversal a c] X Y -> prefix_closed_closure T Y.
+Proof. 
+  induct 1; eauto.
+Qed.
 
 Lemma pr_closure_preserves_tr : forall {L : Set} (T : traversal_seq L -> Prop),
   transitive T -> transitive (prefix_closed_closure T).
 Proof.
-  unfold transitive; induct 1; eauto.
+  eauto using pr_closure_preserves_tr'.
+Qed.
+
+Lemma pr_closure_preserves_sl' : forall {L} (T : traversal_seq L -> Prop), self_loops T ->
+  forall X, prefix_closed_closure T X ->
+  forall Y a, replace [] [Traversal a a] X Y -> prefix_closed_closure T Y.
+Proof. 
+  induct 1; eauto.
 Qed.
 
 Lemma pr_closure_preserves_sl : forall {L : Set} (T : traversal_seq L -> Prop),
   self_loops T -> self_loops (prefix_closed_closure T).
 Proof.
-  unfold self_loops; induct 1; eauto.
+  eauto using pr_closure_preserves_sl'.
 Qed.
 
 Hint Resolve tr_closure_preserves_sl tr_closure_preserves_pr sl_closure_preserves_tr sl_closure_preserves_pr pr_closure_preserves_tr pr_closure_preserves_sl : core.
@@ -508,9 +571,13 @@ Proof.
   constructor; eauto.
   propositional; clear H0.
   all: induct X; [eauto | destruct a; simplify].
+  
   rewrite (H1 entrance0), (H1 exit0).
-  apply Hsl0 with (X := []); simplify.
-  eapply IHX; eauto.
-  apply Hsl1 with (X := []); simplify.
-  eapply IHX; eauto.
+  eapply Hsl0; simplify; eauto.
+  rewrite (cons_app_1 _ X).
+  replace X with ([] ++ X) by equality; eauto.
+  
+  eapply Hsl1; simplify; eauto.
+  rewrite (cons_app_1 _ (lift_traversal_seq _ X)).
+  replace (lift_traversal_seq (fun _ : locs0 => x0) X) with ([] ++ (lift_traversal_seq (fun _ : locs0 => x0) X)) by equality; eauto.
 Qed.
