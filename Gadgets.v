@@ -375,6 +375,30 @@ Ltac decompose_list :=
   | [ H : _ ++ _ = _ ++ _ :: _ |- _ ] => apply common_decomposition in H; first_order; subst
   end.
 
+(* sketchy tactic to solve trivial goals of the form (replace _ [x] _ _)*)
+(* input as 'b' what 'x' is supposed to be *)
+(* probably only works if x has existential variables so it doesn't rewrite too soon *)
+(* but idk how to control rewrites enough to fix that *)
+(* this only works when the second argument of 'replace' is a singleton, which is always true for me so far *)
+Ltac replacement b := 
+  match goal with
+  | [ |- replace _ _ _ _ ] => 
+    match goal with
+    | [ |- context[b :: ?x ]] => rewrite (cons_app_1 b x)
+    end;
+    repeat match goal with 
+    | [ |- context[?x :: ?y ++ [b] ++ _] ] => repeat rewrite (app_comm_cons y)
+    | [ |- context[?x ++ ?y ++ [b] ++ _] ] => repeat rewrite (app_assoc x)
+    | [ |- context[_ ++ ?a :: ?b :: ?x] ] => replace (a :: b :: x) with ([a; b] ++ x) by equality
+    end;
+    try match goal with
+    | [ |- replace [] _ _ (?x ++ [b] ++ ?y) ] => replace (x ++ y) with (x ++ [] ++ y) by equality
+    end;
+    eauto
+  | [ |- _ ] => trivial
+  end.
+
+
 Lemma tr_closure_preserves_sl' : forall {L} (T : traversal_seq L -> Prop), self_loops T ->
   forall X, transitive_closure T X ->
   forall Y a, replace [] [Traversal a a] X Y -> transitive_closure T Y.
@@ -384,27 +408,14 @@ Proof.
   apply replace_decomp in H0; apply replace_decomp in H2; first_order; subst; simplify.
 (* questions: 
   1: I seem to need this lemma because the order of quantifiers is wrong in tr_closure_preserves_sl for the induction. Is there a better way to do this?
-  2: Can I automate it better? The non-general parts seem to be (A) applying TlosureContract, (B) isolating [Traversal a c], and (C) isolating [Traversal a0 a0]
-  why can't they all be like pr_closure_preserves_*?
+  2: Can I automate it better?
 *)
   repeat decompose_list; simplify;
   eapply TrClosureContract;
-  match goal with 
-    | [ |- context[Traversal a c :: ?x] ] => rewrite cons_app_1 with (X := x); eauto
-    | [ |- transitive_closure _ _] => simplify
-  end;
+  replacement(Traversal a c);
+  simplify;
   eapply IHtransitive_closure;
-  repeat match goal with
-    | [ |- context[?x :: ?y ++ Traversal a0 a0 :: _] ] => repeat rewrite (app_comm_cons y)
-    | [ |- context[?x ++ ?y ++ Traversal a0 a0 :: _] ] => repeat rewrite (app_assoc x)
-  end;
-  match goal with
-    | [ |- context[Traversal a0 a0 :: ?x] ] => rewrite (cons_app_1 _ x)
-  end;
-  match goal with
-    | [ |- replace _ _ _ (?x ++ [Traversal a0 a0] ++ ?y) ] => replace (x ++ y) with (x ++ [] ++ y) by equality
-  end;
-  eauto.
+  replacement (Traversal a0 a0).
 Qed.
 
 
@@ -422,10 +433,7 @@ Proof.
   apply replace_decomp in H1; first_order; subst; simplify.
   repeat decompose_list; eauto.
   eapply TrClosureContract;
-  match goal with 
-    | [ |- context[Traversal a c :: ?x] ] => rewrite cons_app_1 with (X := x); eauto
-    | [ |- transitive_closure _ _] => simplify
-  end;
+  replacement (Traversal a c);
   eauto.
 Qed.
 
@@ -438,20 +446,10 @@ Proof.
   apply replace_decomp in H0; apply replace_decomp in H2; first_order; subst; simplify.
   repeat decompose_list; simplify; eauto;
   eapply SLClosureAddLoop;
-  match goal with 
-    | [ |- context[Traversal a a :: ?x] ] => rewrite cons_app_1 with (X := x); eauto
-    | [ |- self_loop_closure _ _] => simplify
-  end;
+  replacement (Traversal a a);
   eapply IHself_loop_closure;
-  repeat match goal with
-    | [ |- context[?x :: ?y ++ Traversal a0 c :: _] ] => repeat rewrite (app_comm_cons y)
-    | [ |- context[?x ++ ?y ++ Traversal a0 c :: _] ] => repeat rewrite (app_assoc x)
-  end;
-  repeat match goal with
-    | [ |- context[_ ++ ?a :: ?b :: ?x] ] => replace (a :: b :: x) with ([a; b] ++ x) by equality
-    | [ |- context[_ ++ _ :: ?x] ] => rewrite (cons_app_1 _ x)
-  end;
-  eauto.
+  simplify;
+  replacement (Traversal a0 c).
 Qed.
 
 Lemma sl_closure_preserves_tr : forall {L : Set} (T : traversal_seq L -> Prop),
@@ -468,10 +466,7 @@ Proof.
   apply replace_decomp in H1; first_order; subst; simplify.
   repeat decompose_list; eauto.
   eapply SLClosureAddLoop;
-  match goal with 
-    | [ |- context[Traversal a a :: ?x] ] => rewrite cons_app_1 with (X := x); eauto
-    | [ |- self_loop_closure _ _] => simplify
-  end;
+  replacement (Traversal a a);
   eauto.
 Qed.
 

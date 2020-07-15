@@ -132,6 +132,12 @@ Proof.
     apply step_pr, (Hpr g').
   - unfold transitive.
     induct X.
+    intros.
+    enough (Y = []) by equality.
+    induct H;
+    cases X; cases Z; try discriminate; simplify;
+    eauto.
+
     induct Y; simplify;
     repeat match goal with
       | [ H : interleave _ _ (_ :: _) |- _ ] => invert H
@@ -141,18 +147,8 @@ Proof.
       (*| [ H : traversal _ |- _ ] => destruct H*)
       | [ |- context[Traversal (inl ?a) (inl ?b)] ] => replace (Traversal (inl a) (inl b)) with (inl_t (Traversal a b) : traversal (g+g')) by equality
       | [ |- context[Traversal (inr ?a) (inr ?b)] ] => replace (Traversal (inr a) (inr b)) with (inr_t (Traversal a b) : traversal (g+g')) by equality
-    end.
-    unfold step in *.
-    pose proof (Htr g).
-    unfold transitive in *.
-    eapply H with (X := []) (Y := []) in H1. (* was that really necessary? *)
-    repeat constructor; assumption.
-    
-    unfold step in *.
-    pose proof (Htr g').
-    unfold transitive in *.
-    eapply H with (X := []) (Y := []) in H2.
-    repeat constructor; assumption.
+    end;
+    eauto.
     (* these are getting messy enough that there's probably a better way to define interleave *)
 Admitted.
 
@@ -221,21 +217,17 @@ Proof.
   - eauto.
   - apply tr_closure_preserves_sl.
     unfold self_loops; intros.
-    invert H.
-    apply lift_split in H0; invert H0; invert H; propositional; subst.
-    pose proof (H_surj _ _ f a); invert H.
-    replace (Traversal (f x1) (f x1) :: lift_traversal_seq f x0)
-      with (lift_traversal_seq f (Traversal x1 x1 :: x0)) by equality.
-    unfold lift_traversal_seq.
-    rewrite <- map_app.
+    apply replace_decomp in H;
+    pose proof (H_surj _ _ f a); firstorder; subst.
+
+    invert H0.
+    apply lift_split in H; firstorder; subst.
+    replace (_ ++ _) with (lift_traversal_seq f (x2 ++ [Traversal x x] ++ x3)) by (unfold lift_traversal_seq; rewrite map_app; equality).
     constructor.
-    pose proof (Hsl g).
-    eauto.
+    eapply (Hsl g); eauto.
   - unfold non_empty.
-    constructor.
     replace [] with (lift_traversal_seq f []) by equality.
-    constructor.
-    apply (Hne g).
+    eauto.
 Defined.
 
 Inductive induced_preimage {L L' : Set} (f : L' -> L) (T : traversal_seq L -> Prop) : traversal_seq L' -> Prop :=
@@ -252,11 +244,21 @@ Proof.
     [ unfold prefix_closed | unfold transitive | unfold self_loops ];
     intros;
     constructor;
-    invert H;
+    repeat match goal with
+      | [ H: induced_preimage _ _ _ |- _ ] => invert H
+      | [ H: replace _ _ _ _ |- _ ] => apply replace_decomp in H; firstorder; subst
+    end;
     unfold lift_traversal_seq in *;
     rewrite map_app in *;
-    simplify;
+    simplify.
+  eauto using (Hpr g).
+  eapply (Htr g); eauto.
+  constructor.
+
     [ pose proof (Hpr g) | pose proof (Htr g) | pose proof (Hsl g) ];
+    eauto.
+    unfold transitive in *.
+    eapply H.
     eauto.
 Defined.
 
