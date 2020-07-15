@@ -252,14 +252,10 @@ Proof.
     rewrite map_app in *;
     simplify.
   eauto using (Hpr g).
-  eapply (Htr g); eauto.
-  constructor.
-
-    [ pose proof (Hpr g) | pose proof (Htr g) | pose proof (Hsl g) ];
-    eauto.
-    unfold transitive in *.
-    eapply H.
-    eauto.
+  eapply (Htr g); eauto;
+  replacement (Traversal (f a) (f c)).
+  eapply (Hsl g); eauto;
+  replacement (Traversal (f a) (f a)).
 Defined.
 
 Inductive simulates (class : state -> Prop) : state -> Prop :=
@@ -317,21 +313,17 @@ Proof.
   
   eapply tr_closure_minimal; eauto.
   eapply tr_closure_monotonic; [ intros | eassumption ].
-  invert H0.  
+  invert H0.
   induct H1.
   invert H0.
   apply TrClosureExtends.
   rewrite lift_compose.
   eauto.
-  unfold lift_traversal_seq.
-  rewrite map_app.
-  simplify.
-  apply TrClosureContract with (b0 := f' b).
-  replace (Traversal (f' a) (f' b) :: (Traversal (f' b) (f' c)) :: map _ Y)
-    with (lift_traversal_seq f' (Traversal a b :: Traversal b c :: Y)) by equality.
-  unfold lift_traversal_seq.
-  rewrite <- map_app.
-  assumption.
+  
+  eapply TrClosureContract with (a0 := f' a) (b0 := f' b) (c0 := f' c); eauto.
+  replace [_; _] with (lift_traversal_seq f' [Traversal a b; Traversal b c]) by equality.
+  replace [_] with (lift_traversal_seq f' [Traversal a c]) by equality.
+  eapply lift_replace; assumption.
 Qed.
 
 Lemma quotient_identity : forall g,

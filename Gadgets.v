@@ -170,6 +170,15 @@ Proof.
   f_equal; eauto.
 Qed.
 
+Lemma lift_replace : forall {L L' : Set} (f : L -> L') A B X Y,
+  replace A B X Y ->
+  replace (lift_traversal_seq f A) (lift_traversal_seq f B) (lift_traversal_seq f X) (lift_traversal_seq f Y).
+Proof.
+  induct 1; eauto.
+  simplify; destruct x; eauto.
+  all: unfold lift_traversal_seq; repeat rewrite map_app; eauto.
+Qed.
+
 Inductive isomorphic_by (g g' : state) f f' : Prop :=
   | Isomorphism :
     (forall (l : g), f' (f l) = l) ->
