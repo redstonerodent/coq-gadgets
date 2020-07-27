@@ -350,9 +350,9 @@ Qed.
 (* closures preserve other properties *)
 
 Lemma replace_decomp : forall L (A B X Y : traversal_seq L),
-    replace A B X Y
-    -> exists X1 X2, X = X1 ++ A ++ X2
-                     /\ Y = X1 ++ B ++ X2.
+  replace A B X Y
+  -> exists X1 X2, X = X1 ++ A ++ X2
+                   /\ Y = X1 ++ B ++ X2.
 Proof.
   induct 1; first_order; subst.
 
@@ -364,6 +364,15 @@ Proof.
 
   exists x, (x0 ++ Z);
     repeat rewrite app_comm_cons; repeat rewrite app_assoc; eauto 6.
+Qed.
+
+Lemma replace_empty : forall L (A X : traversal_seq L) b,
+  ~ replace A [b] X [].
+Proof.
+  propositional.
+  induct H;
+  eapply IHreplace; eauto;
+  cases Y; cases Z; try discriminate; trivial.
 Qed.
 
 Hint Rewrite <- app_assoc : core.
@@ -399,9 +408,11 @@ Ltac replacement b :=
     | [ |- context[?x :: ?y ++ [b] ++ _] ] => repeat rewrite (app_comm_cons y)
     | [ |- context[?x ++ ?y ++ [b] ++ _] ] => repeat rewrite (app_assoc x)
     | [ |- context[_ ++ ?a :: ?b :: ?x] ] => replace (a :: b :: x) with ([a; b] ++ x) by equality
+    | [ |- replace _ _ (?a :: ?b :: ?x) _ ] => replace (a :: b :: x) with ([a; b] ++ x) by equality
     end;
     try match goal with
     | [ |- replace [] _ _ (?x ++ [b] ++ ?y) ] => replace (x ++ y) with (x ++ [] ++ y) by equality
+    | [ |- replace [] _ _ ([b] ++ ?y) ] => replace y with ([] ++ y) by equality
     end;
     eauto
   | [ |- _ ] => trivial
