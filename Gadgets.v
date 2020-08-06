@@ -175,7 +175,7 @@ Lemma lift_replace : forall {L L' : Set} (f : L -> L') A B X Y,
   replace (lift_traversal_seq f A) (lift_traversal_seq f B) (lift_traversal_seq f X) (lift_traversal_seq f Y).
 Proof.
   induct 1; eauto.
-  simplify; destruct x; eauto.
+  simplify; eauto.
   all: unfold lift_traversal_seq; repeat rewrite map_app; eauto.
 Qed.
 
@@ -347,7 +347,12 @@ Proof.
   induct 1; eauto.
 Qed.
 
-(* closures preserve other properties *)
+Lemma step_trcl : forall {L : Set} (X Y : traversal_seq L) T,
+  transitive_closure (step T X) Y ->
+  (step (transitive_closure T) X) Y.
+Proof.
+  induct 1; eauto.
+Qed.
 
 Lemma replace_decomp : forall L (A B X Y : traversal_seq L),
   replace A B X Y
@@ -418,6 +423,35 @@ Ltac replacement b :=
   | [ |- _ ] => trivial
   end.
 
+Lemma trcl_split {L : Set} : forall (X Y : traversal_seq L) T,
+  transitive_closure T (X ++ Y) ->
+  exists (X' Y' : traversal_seq L), T (X' ++ Y')
+  /\ transitive_closure (fun Z => Z = X') X
+  /\ transitive_closure (fun Z => Z = Y') Y.
+Proof.
+  induct 1.
+  exists X, Y; eauto.
+  apply replace_decomp in H; first_order; subst.
+  apply common_decomposition in H1; first_order; subst.
+  cases x1; [ cases Y; try discriminate | .. ]; invert H1.
+  
+  specialize (IHtransitive_closure x ([Traversal a b; Traversal b c] ++ x0)); simplify; first_order.
+  exists x1, x2; propositional.
+  eapply TrClosureContract; [ .. | eassumption ].
+  replacement (Traversal a c).
+  
+  specialize (IHtransitive_closure (x ++ [Traversal a b; Traversal b c] ++ x1) Y); simplify; first_order.
+  exists x0, x2; propositional.
+  eapply TrClosureContract; [ .. | eassumption ].
+  replacement (Traversal a c).
+  
+  specialize (IHtransitive_closure X (x1 ++ [Traversal a b; Traversal b c] ++ x0)); simplify; first_order.
+  exists x, x2; propositional.
+  eapply TrClosureContract; [ .. | eassumption ].
+  replacement (Traversal a c).
+Qed.
+
+(* closures preserve other properties *)
 
 Lemma tr_closure_preserves_sl' : forall {L} (T : traversal_seq L -> Prop), self_loops T ->
   forall X, transitive_closure T X ->

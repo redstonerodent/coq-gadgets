@@ -38,6 +38,7 @@ Proof. easy. Qed.
 
 Ltac interleave_simp :=
   match goal with
+  (* don't split *)
   | [ a : traversal _ |- _ ] => destruct a; simplify
   | [ H : inl _ = inl _ |- _ ] => invert H
   | [ H : inr _ = inr _ |- _ ] => invert H
@@ -49,7 +50,10 @@ Ltac interleave_simp :=
     | Traversal (inl ?a) (inl ?b) => repeat rewrite inl_t'; eapply InterleavingStepL
     | Traversal (inr ?a) (inr ?b) => repeat rewrite inr_t'; eapply InterleavingStepR
     end
-  (*| [ |- interleave _ _ [] ] => apply InterleavingEmpty*)
+  | [ H : transitive_closure _ [] |- _ ] => invert H
+  | [ H : replace _ _ _ [] |- _ ] => apply replace_empty in H; contradiction
+  | [ H : lift_traversal_seq _ ?x = [] |- _ ] => cases x; try discriminate; clear H
+  (* can split *)
   | [ |- interleaving _ _ [] ] => apply InterleavingEmpty
   | [ H : interleaving _ _ [] |- _ ] => invert H; try discriminate
   | [ H : interleaving _ _ (_ :: _) |- _ ] => invert H; try discriminate
@@ -64,25 +68,54 @@ Ltac interleave_helper :=
     end; 
     simplify; try discriminate; eauto).
 
-Lemma interleave_step_l {L L' : Set} : forall (X : traversal_seq (L+L')) T T' a,
-  step (interleave T T') [inl_t a] X <-> interleave (step T [a]) T' X.
+Lemma interleave_step_l {L L' : Set} : forall X (Y : traversal_seq (L+L')) T T',
+  step (interleave T T') (lift_traversal_seq inl X) Y <-> interleave (step T X) T' Y.
 Proof.
   propositional.
+  induct X.
   invert H.
   interleave_helper.
+  specialize (IHX Y (step T [a]) T'); propositional.
+  invert H.
+  repeat interleave_simp.
+  assert (step (interleave (step T [Traversal entrance0 exit0]) T') (lift_traversal_seq inl X) Y)
+    by (eapply InterleaveWitness with (X0 := X') (Y1 := Y0); eauto).
+  apply IHX in H2.
+  invert H2.
+  econstructor; eauto.
+  exact H3.
   
-  unfold step in *.
+  induct X.
   interleave_helper.
+  specialize (IHX Y (step T [a]) T'); propositional.
+  invert H0.
+  apply InterleaveWitness with (X1 := a :: X0) (Y1 := Y0); eauto.
+  eapply InterleavingStepL; eauto.
 Qed.
 
-Lemma interleave_step_r {L L' : Set} : forall (X : traversal_seq (L+L')) T T' a,
-  step (interleave T T') [inr_t a] X <-> interleave T (step T' [a]) X.
+Lemma interleave_step_r {L L' : Set} : forall X (Y : traversal_seq (L+L')) T T',
+  step (interleave T T') (lift_traversal_seq inr X) Y <-> interleave T (step T' X) Y.
 Proof.
   propositional.
-  invert H;
+  induct X.
+  invert H.
   interleave_helper.
-  unfold step in *.
+  specialize (IHX Y T (step T' [a])); propositional.
+  invert H.
+  repeat interleave_simp.
+  assert (step (interleave T (step T' [Traversal entrance0 exit0])) (lift_traversal_seq inr X) Y)
+    by (eapply InterleaveWitness with (Y0 := Y') (X1 := X0); eauto).
+  apply IHX in H2.
+  invert H2.
+  econstructor; eauto.
+  exact H4.
+  
+  induct X.
   interleave_helper.
+  specialize (IHX Y T (step T' [a])); propositional.
+  invert H0.
+  apply InterleaveWitness with (Y1 := a :: Y0) (X1 := X0); eauto.
+  eapply InterleavingStepR; eauto.
 Qed.
 
 Lemma interleave_nonempty_l {L L' : Set} : forall (X : traversal_seq (L+L')) T T',
@@ -122,7 +155,7 @@ Lemma interleave_equivalent {L L' : Set} : forall T T' S S',
   forall Z : traversal_seq (L+L'), interleave T S Z <-> interleave T' S' Z.
 Proof.
   propositional;
-  eapply interleave_monotonic; try eassumption; firstorder.
+  eapply interleave_monotonic; try eassumption; first_order.
 Qed.
 
 Definition swap {L L' : Set} (x : L + L') : L' + L :=
@@ -173,7 +206,7 @@ Proof.
   interleave_helper;
   match goal with
     | [ X1 : traversal_seq L1, X2 : traversal_seq L2, X3 : traversal_seq L3, Y : traversal_seq (L1+L2) |- _ ] => specialize (IHZ X1 X2 X3 Y)
-  end; firstorder.
+  end; first_order.
   exists x; propositional; interleave_helper.
   exists (Traversal (inl entrance1) (inl exit1) :: x); propositional; interleave_helper.
   exists (Traversal (inr entrance0) (inr exit0) :: x); propositional; interleave_helper.
@@ -193,7 +226,7 @@ apply IHX.
   intro; rewrite interleave_step_l; tauto.
   tauto.
 
-  1-2: apply interleave_nonempty_l in H1; firstorder;
+  1-2: apply interleave_nonempty_l in H1; first_order;
   unfold  step in H; simplify;
   interleave_helper. 
 
@@ -235,7 +268,7 @@ apply IHX.
   rewrite inl_t';
   intro; rewrite interleave_step_l; tauto.
   
-  1-2: apply interleave_nonempty_r in H1; firstorder;
+  1-2: apply interleave_nonempty_r in H1; first_order;
   unfold step in H; simplify;
   interleave_helper.
   
@@ -278,7 +311,7 @@ Lemma interleave_nonempty_l' : forall {L L' : Set} (X : traversal_seq (L+L')) T 
   T [].
 Proof.
   intros.
-  apply interleave_nonempty_l in H0; firstorder.
+  apply interleave_nonempty_l in H0; first_order.
 Qed.
 
 Lemma interleave_nonempty_r' : forall {L L' : Set} (X : traversal_seq (L+L')) T T',
@@ -287,7 +320,7 @@ Lemma interleave_nonempty_r' : forall {L L' : Set} (X : traversal_seq (L+L')) T 
   T' [].
 Proof.
   intros.
-  apply interleave_nonempty_r in H0; firstorder.
+  apply interleave_nonempty_r in H0; first_order.
 Qed.
 
 Lemma interleave_transitive' : forall {L L' : Set} (X Y : traversal_seq (L+L')) T T' a b c,
@@ -299,7 +332,7 @@ Lemma interleave_transitive' : forall {L L' : Set} (X Y : traversal_seq (L+L')) 
 Proof.
   intros.
   induct X;
-  apply replace_decomp in H1; firstorder.
+  apply replace_decomp in H1; first_order.
   cases x; discriminate.
 
   cases x.
@@ -316,12 +349,12 @@ Proof.
   invert H1.
   invert H2; simplify.
   invert H4; try discriminate; invert H6.
-  change (step (interleave T T') [inl_t a] (x ++ Traversal a0 c :: x0)).
-  rewrite interleave_step_l. 
+  change (step (interleave T T') (lift_traversal_seq inl [a]) (x ++ Traversal a0 c :: x0)).
+  rewrite interleave_step_l.
   eapply IHX; eauto.
   replacement (Traversal a0 c).
   econstructor; eauto; trivial.
-  change (step (interleave T T') [inr_t a] (x ++ Traversal a0 c :: x0)).
+  change (step (interleave T T') (lift_traversal_seq inr [a]) (x ++ Traversal a0 c :: x0)).
   rewrite interleave_step_r. 
   eapply IHX; eauto.
   replacement (Traversal a0 c).
@@ -349,7 +382,7 @@ Proof.
   intros.
   
   induct X;
-  apply replace_decomp in H1; firstorder.
+  apply replace_decomp in H1; first_order.
   cases x; cases x0; try discriminate; subst; simplify.
   cases a.
   apply InterleaveWitness with (X := [Traversal l l]) (Y := []); interleave_helper.
@@ -374,12 +407,12 @@ Proof.
   invert H2.
   invert H4;
   try discriminate; invert H6.
-  change (step (interleave T T') [inl_t a] (x ++ Traversal a0 a0 :: x0)).
+  change (step (interleave T T') (lift_traversal_seq inl [a]) (x ++ Traversal a0 a0 :: x0)).
   rewrite interleave_step_l. 
   eapply IHX; eauto.
   replacement (Traversal a0 a0).
   econstructor; eauto; trivial.
-  change (step (interleave T T') [inr_t a] (x ++ Traversal a0 a0 :: x0)).
+  change (step (interleave T T') (lift_traversal_seq inr [a]) (x ++ Traversal a0 a0 :: x0)).
   rewrite interleave_step_r. 
   eapply IHX; eauto.
   replacement (Traversal a0 a0).
@@ -490,13 +523,18 @@ Proof.
   invert 1; eauto.
 Qed.
 
-Lemma image_step {L L' : Set} : forall (f : L -> L') X T a b,
-  induced_image f (step T [Traversal a b]) X ->
-  step (induced_image f T) [Traversal (f a) (f b)] X.
+Lemma image_step {L L' : Set} : forall (f : L -> L') X Y T,
+  induced_image f (step T Y) X ->
+  step (induced_image f T) (lift_traversal_seq f Y) X.
 Proof.
   unfold step; propositional; simplify.
-  invert H.
-  replace (_ :: _) with (lift_traversal_seq f (Traversal a b :: X0)) by equality.
+  induct Y;
+  invert H; simplify;
+  eauto.
+
+  unfold lift_traversal_seq.
+  rewrite <- map_app.
+  change (induced_image f T (lift_traversal_seq f (a :: Y ++ X0))).
   eauto.
 Qed.
 
@@ -507,31 +545,13 @@ Proof.
     | inr a => inr (f' a)
     end).
   intro; cases y.
-  specialize (H_surj _ _ f b); firstorder; subst.
+  specialize (H_surj _ _ f b); first_order; subst.
   exists (inl x); trivial.
-  specialize (H_surj _ _ f' b); firstorder; subst.
+  specialize (H_surj _ _ f' b); first_order; subst.
   exists (inr x); trivial.
 Defined.
 
-Lemma interleave_image {L L' M M': Set} : forall (X : traversal_seq (L + L')) T T' (f : M ->> L) (f' : M' ->> L'),
-  induced_image (sum_surj f f') (interleave T T') X <->
-  interleave (induced_image f T) (induced_image f' T') X.
-Proof.
-  propositional; induct X.
-  invert H.
-  cases X; try discriminate.
-  simplify; interleave_helper.
-  invert H.
-  cases X0; try discriminate.
-  invert H0.
-  interleave_helper.
-Admitted.
-
-(*Lemma interleave_trcl {L L' : Set} : forall (X : traversal_seq (L + L')) T T',
-  transitive_closure
-*)
-
-Lemma temp {L L' M M': Set} : forall (X : traversal_seq (M + M')) T T' (f : M ->> L) (f' : M' ->> L'),
+Lemma interleave_image {L L' M M': Set} : forall (X : traversal_seq (M + M')) T T' (f : M ->> L) (f' : M' ->> L'),
   interleave T T' X ->
   interleave (induced_image f T) (induced_image f' T') (lift_traversal_seq (sum_surj f f') X).
 Proof.
@@ -542,17 +562,19 @@ Proof.
   
   cases a; cases entrance; cases exit.
   2-3: interleave_helper.
-  change (step (interleave (induced_image f T) (induced_image f' T')) [inl_t (Traversal (f m) (f m0))] (lift_traversal_seq (sum_surj f f') X)).
+  change (step (interleave (induced_image f T) (induced_image f' T')) (lift_traversal_seq inl [Traversal (f m) (f m0)]) (lift_traversal_seq (sum_surj f f') X)).
   rewrite interleave_step_l.
   eapply interleave_monotonic with (T0 := induced_image f (step T [Traversal m m0]));
-  eauto using image_step.
+  eauto.
+  intro; eapply image_step with (Y := [Traversal m m0]).
   apply IHX.
   rewrite <- interleave_step_l.
   assumption.
-  change (step (interleave (induced_image f T) (induced_image f' T')) [inr_t (Traversal (f' m) (f' m0))] (lift_traversal_seq (sum_surj f f') X)).
+  change (step (interleave (induced_image f T) (induced_image f' T')) (lift_traversal_seq inr [Traversal (f' m) (f' m0)]) (lift_traversal_seq (sum_surj f f') X)).
   rewrite interleave_step_r.
   eapply interleave_monotonic with (T'0 := induced_image f' (step T' [Traversal m m0]));
-  eauto using image_step.
+  eauto.
+  intro; eapply image_step with (Y := [Traversal m m0]).
   apply IHX.
   rewrite <- interleave_step_r.
   assumption.
@@ -569,23 +591,87 @@ Proof.
     intros.
     eapply interleave_monotonic; try apply TrClosureExtends.
     invert H.
-    apply temp; assumption.
+    apply interleave_image; assumption.
 
-  - induct X.
-    intro.
-    invert H.
-    invert H0; invert H1;
-    try match goal with [H : replace _ _ _ _ |- _ ] => apply replace_empty in H; contradiction end.
-    do 2 match goal with [ H : induced_image ?f ?T [] |- _ ] => invert H; cases X; try discriminate end.
+  - induct X; intro.
     replace [] with (lift_traversal_seq (sum_surj f f') []) by equality.
-    eauto.
+    do 2 constructor.
+    interleave_helper.
+    invert H1; cases X; easy.
+    invert H; cases X; easy.
     
-    intro.
-    invert H.
+    interleave_helper.
 
+    + rewrite cons_app_1 in H0; rewrite cons_app_1.
+      remember [Traversal entrance0 exit0] as collapsed.
+      replace [Traversal _ _] with (lift_traversal_seq inl [Traversal entrance0 exit0] : traversal_seq (L+L')) by equality.
+      rewrite <- Heqcollapsed.
+      clear Heqcollapsed.
+      apply trcl_split in H0; first_order.
+      invert H0.
+      apply lift_split in H4; first_order; subst.
+      
+      specialize (IHX (step T x1) T' f f').
 
+      induct H2.
+      apply step_trcl.
+      eapply tr_closure_monotonic.
+      2: apply IHX.
+      intros.
+      invert H0.
+      replace (lift_traversal_seq inl (lift_traversal_seq f x1))
+        with (lift_traversal_seq (sum_surj f f') (lift_traversal_seq inl x1))
+        by (do 2 rewrite lift_compose; equality).
+      apply image_step.
+      invert H2.
+      constructor.
+      rewrite interleave_step_l.
+      unfold step.
+      interleave_helper.
+      econstructor; try eassumption.
+      eapply tr_closure_monotonic; [ .. | eauto].
+      propositional; subst; eauto.
+      eapply TrClosureContract; eauto.
+      constructor.
+      apply lift_replace with (f0 := inl : L -> (L+L')) in H0.
+      simplify.
+      eauto.
+      
+    + rewrite cons_app_1 in H1; rewrite cons_app_1.
+      remember [Traversal entrance0 exit0] as collapsed.
+      replace [Traversal _ _] with (lift_traversal_seq inr [Traversal entrance0 exit0] : traversal_seq (L+L')) by equality.
+      rewrite <- Heqcollapsed.
+      clear Heqcollapsed.
+      apply trcl_split in H1; first_order.
+      invert H1.
+      apply lift_split in H4; first_order; subst.
+      
+      specialize (IHX T (step T' x1) f f').
 
-Admitted.
+      induct H2.
+      apply step_trcl.
+      eapply tr_closure_monotonic.
+      2: apply IHX.
+      intros.
+      invert H1.
+      replace (lift_traversal_seq inr (lift_traversal_seq f' x1))
+        with (lift_traversal_seq (sum_surj f f') (lift_traversal_seq inr x1))
+        by (do 2 rewrite lift_compose; equality).
+      apply image_step.
+      invert H2.
+      constructor.
+      rewrite interleave_step_r.
+      unfold step.
+      interleave_helper.
+      econstructor; try eassumption.
+      eapply tr_closure_monotonic; [ .. | eauto].
+      propositional; subst; eauto.
+      eapply TrClosureContract; eauto.
+      constructor.
+      apply lift_replace with (f0 := inr : L' -> (L+L')) in H1.
+      simplify.
+      eauto.
+Qed.
 
 Definition quotient {L : Set} (g : state) (f : surjection g L) : state.
 Proof.
@@ -602,10 +688,10 @@ Proof.
   - apply tr_closure_preserves_sl.
     unfold self_loops; intros.
     apply replace_decomp in H;
-    pose proof (H_surj _ _ f a); firstorder; subst.
+    pose proof (H_surj _ _ f a); first_order; subst.
 
     invert H0.
-    apply lift_split in H; firstorder; subst.
+    apply lift_split in H; first_order; subst.
     replace (_ ++ _) with (lift_traversal_seq f (x2 ++ [Traversal x x] ++ x3)) by (unfold lift_traversal_seq; rewrite map_app; equality).
     constructor.
     eapply (Hsl g); eauto.
@@ -630,7 +716,7 @@ Proof.
     constructor;
     repeat match goal with
       | [ H: induced_preimage _ _ _ |- _ ] => invert H
-      | [ H: replace _ _ _ _ |- _ ] => apply replace_decomp in H; firstorder; subst
+      | [ H: replace _ _ _ _ |- _ ] => apply replace_decomp in H; first_order; subst
     end;
     unfold lift_traversal_seq in *;
     rewrite map_app in *;
@@ -668,7 +754,11 @@ Proof.
   exists swap, swap.
   apply Isomorphism; simplify;
   try equality.
-  apply interleave_comm.
+  propositional;
+  invert H;
+  apply interleaving_comm in H2;
+  try rewrite lift_compose_id in H2 by equality;
+  eapply InterleaveWitness; eauto.
 Qed.
 
 Lemma tensor_product_assoc : forall g h i,
@@ -678,6 +768,17 @@ Proof.
   exists assoc_l, assoc_r.
   apply Isomorphism; simplify;
   try equality.
+  propositional.
+  repeat interleave_simp;
+  eapply interleaving_assoc in H2; eauto; first_order;
+  eapply InterleaveWitness; eauto.
+  
+  repeat interleave_simp.
+  eapply interleaving_assoc in H2; eauto; first_order.
+  eapply InterleaveWitness; eauto.
+  (* need interleaving_assoc_r and _l *)
+
+  try rewrite lift_compose_id in H2 by equality;
   apply interleave_assoc.
 Qed.
 
