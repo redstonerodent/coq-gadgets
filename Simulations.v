@@ -66,7 +66,7 @@ Ltac interleave_helper :=
     | [ |- interleave _ _ [] ] => eapply (InterleaveWitness _ _ [] [])
     | [ |- interleave _ _ _ ] => eapply InterleaveWitness; eauto
     end; 
-    simplify; try discriminate; eauto).
+    simplify; subst; try discriminate; eauto).
 
 Lemma interleave_step_l {L L' : Set} : forall X (Y : traversal_seq (L+L')) T T',
   step (interleave T T') (lift_traversal_seq inl X) Y <-> interleave (step T X) T' Y.
@@ -134,12 +134,6 @@ Proof.
   interleave_helper.
 Qed.
 
-(*Lemma interleaving_empty {L L' : Set} : forall (X : traversal_seq L) (Y : traversal_seq L'),
-  interleaving X Y [] -> X = [] /\ Y = [].
-Proof.
-  invert 1; propositional; discriminate.
-Qed.*)
-
 Lemma interleave_monotonic {L L' : Set} : forall (Y : traversal_seq (L+L')) (T T1 : traversal_seq L -> Prop) (T' T1' : traversal_seq L' -> Prop),
   (forall X : traversal_seq L, T X -> T1 X) ->
   (forall X : traversal_seq L', T' X -> T1' X) ->
@@ -171,16 +165,6 @@ Proof.
   interleave_helper.
 Qed.
 
-(*Lemma interleave_comm {L L' : Set} : forall (X : traversal_seq (L + L')) (T : traversal_seq L -> Prop) (T' : traversal_seq L' -> Prop),
-  interleave T' T (lift_traversal_seq swap X) <-> interleave T T' X.
-Proof.
-  propositional; induct X; simplify.
-  interleave_helper.
-  interleave_helper.
-
-  2: interleave_helper.
-Qed.*)
-
 Definition assoc_l {L M N : Set} (x : L+(M+N)) : (L+M)+N :=
   match x with
   | inl a => inl (inl a)
@@ -195,7 +179,7 @@ Definition assoc_r {L M N : Set} (x : (L+M)+N) : L+(M+N) :=
   | inl (inl a) => inl a
   end.
 
-Lemma interleaving_assoc {L1 L2 L3 : Set} : forall (Z : traversal_seq (L1 + (L2 + L3))) X1 X2 X3 Y,
+Lemma interleaving_assoc_r {L1 L2 L3 : Set} : forall (Z : traversal_seq (L1 + (L2 + L3))) X1 X2 X3 Y,
   interleaving X1 X2 Y ->
   interleaving Y X3 (lift_traversal_seq assoc_l Z) ->
   exists Y', interleaving X2 X3 Y' /\ interleaving X1 Y' Z.
@@ -203,7 +187,7 @@ Proof.
   induct Z; intros; simplify.
   exists []; propositional; interleave_helper.
   
-  interleave_helper;
+  repeat interleave_simp;
   match goal with
     | [ X1 : traversal_seq L1, X2 : traversal_seq L2, X3 : traversal_seq L3, Y : traversal_seq (L1+L2) |- _ ] => specialize (IHZ X1 X2 X3 Y)
   end; first_order.
@@ -212,83 +196,55 @@ Proof.
   exists (Traversal (inr entrance0) (inr exit0) :: x); propositional; interleave_helper.
 Qed.
 
-(*Lemma interleave_assoc {L1 L2 L3 : Set} : forall (X : traversal_seq (L1 + (L2 + L3))) (T1 : traversal_seq L1 -> Prop) (T2 : traversal_seq L2 -> Prop) (T3 : traversal_seq L3 -> Prop),
-  interleave (interleave T1 T2) T3 (lift_traversal_seq assoc_l X) <->
-  interleave T1 (interleave T2 T3) X.
+Lemma interleaving_assoc_l {L1 L2 L3 : Set} : forall (Z : traversal_seq ((L1 + L2) + L3)) X1 X2 X3 Y,
+  interleaving X2 X3 Y ->
+  interleaving X1 Y (lift_traversal_seq assoc_r Z) ->
+  exists Y', interleaving X1 X2 Y' /\ interleaving Y' X3 Z.
 Proof.
-  propositional; induct X;
-  invert H; simplify;
-  interleave_helper.
-
-apply IHX.
-  eapply interleave_equivalent; [ .. | eassumption ].
-  rewrite inl_t';
-  intro; rewrite interleave_step_l; tauto.
-  tauto.
-
-  1-2: apply interleave_nonempty_l in H1; first_order;
-  unfold  step in H; simplify;
-  interleave_helper. 
-
-  eapply interleave_equivalent with
-    (T' := T1)
-    (S' := interleave (step T2 [Traversal l2 l1]) T3).
-  tauto.
-  rewrite inl_t';
-  intro; rewrite interleave_step_l; tauto.
-  apply IHX.
-  eapply interleave_equivalent; [ .. | eassumption ].
-  rewrite inr_t';
-  intro; rewrite interleave_step_r; tauto.
-  tauto.  
-
-  apply interleave_equivalent with
-    (T' := T1)
-    (S' := interleave T2 (step T3 [Traversal l0 l])).
-  tauto.
-  rewrite inr_t';
-  intro; rewrite interleave_step_r; tauto.
-  eauto.
-
-  apply interleave_equivalent with
-    (T' := interleave (step T1 [Traversal entrance exit]) T2)
-    (S' := T3);
-    [ rewrite inl_t'; intro; apply interleave_step_l; trivial
-    | tauto
-    | eauto].
+  induct Z; intros; simplify.
+  exists []; propositional; interleave_helper.
   
-  apply interleave_equivalent with
-    (T' := interleave T1 (step T2 [Traversal l0 l]))
-    (S' := T3);
-    [ rewrite inr_t'; intro; apply interleave_step_r; trivial
-    | tauto | .. ].
-  apply IHX.
-  eapply interleave_equivalent; [ .. | eassumption ].
-  tauto.
-  rewrite inl_t';
-  intro; rewrite interleave_step_l; tauto.
-  
-  1-2: apply interleave_nonempty_r in H1; first_order;
-  unfold step in H; simplify;
-  interleave_helper.
-  
-  apply IHX.
-  eapply interleave_equivalent; [ .. | eassumption ].
-  tauto.
-  rewrite inr_t';
-  intro; rewrite interleave_step_r; tauto.
-Qed.*)
-
-Lemma interleaving_empty_l {L L' : Set} : forall (X : traversal_seq L'),
-  interleaving [] X (lift_traversal_seq inr X : traversal_seq (L+L')).
-Proof.
-  induct X; interleave_helper.
+  repeat interleave_simp;
+  match goal with
+    | [ X1 : traversal_seq L1, X2 : traversal_seq L2, X3 : traversal_seq L3, Y : traversal_seq (L2+L3) |- _ ] => specialize (IHZ X1 X2 X3 Y)
+  end; first_order.
+  exists (Traversal (inl entrance0) (inl exit0) :: x); propositional; interleave_helper.
+  exists (Traversal (inr entrance1) (inr exit1) :: x); propositional; interleave_helper.
+  exists x; propositional; interleave_helper.
 Qed.
 
-Lemma interleaving_empty_r {L L' : Set} : forall (X : traversal_seq L),
-  interleaving X [] (lift_traversal_seq inl X : traversal_seq (L+L')).
+Lemma interleaving_empty_l {L L' : Set} : forall (X : traversal_seq L') Y,
+  Y = (lift_traversal_seq inr X : traversal_seq (L+L')) <->
+  interleaving [] X Y.
 Proof.
-  induct X; interleave_helper.
+  propositional; induct X; interleave_helper;
+  invert H; eauto; try discriminate.
+  invert H1.
+  f_equal; eauto.
+Qed.
+
+Lemma interleaving_empty_r {L L' : Set} : forall (X : traversal_seq L) Y,
+  Y = (lift_traversal_seq inl X : traversal_seq (L+L')) <->
+  interleaving X [] Y.
+Proof.
+  propositional; induct X; interleave_helper;
+  invert H; eauto; try discriminate.
+  invert H1.
+  f_equal; eauto.
+Qed.
+
+Definition sum_fn {A A' B B' : Set} (f : A -> B) (f' : A' -> B') : A+A' -> B+B' := fun x =>
+  match x with
+  | inl a => inl (f a)
+  | inr a' => inr (f' a')
+  end.
+
+Lemma interleaving_lift {A A' B B' : Set} : forall (f : A -> B) (f' : A' -> B') Z X Y Z',
+  interleaving X Y Z -> 
+  Z' = lift_traversal_seq (sum_fn f f') Z ->
+  interleaving (lift_traversal_seq f X) (lift_traversal_seq f' Y) Z'.
+Proof.
+  induct Z; interleave_helper.
 Qed.
 
 Lemma interleave_preserves_l {L L' : Set} : forall (X : traversal_seq L) (T : traversal_seq L -> Prop) (T' : traversal_seq L' -> Prop),
@@ -528,22 +484,16 @@ Lemma image_step {L L' : Set} : forall (f : L -> L') X Y T,
   step (induced_image f T) (lift_traversal_seq f Y) X.
 Proof.
   unfold step; propositional; simplify.
-  induct Y;
-  invert H; simplify;
-  eauto.
-
+  invert H.
   unfold lift_traversal_seq.
   rewrite <- map_app.
-  change (induced_image f T (lift_traversal_seq f (a :: Y ++ X0))).
-  eauto.
+  constructor.
+  assumption.
 Qed.
 
 Definition sum_surj {A A' B B' : Set} (f : A ->> B) (f' : A' ->> B') : A+A' ->> B+B'.
 Proof.
-  apply Surjection with (f_surj := fun x => match x with
-    | inl a => inl (f a)
-    | inr a => inr (f' a)
-    end).
+  apply Surjection with (f_surj := sum_fn f f').
   intro; cases y.
   specialize (H_surj _ _ f b); first_order; subst.
   exists (inl x); trivial.
@@ -705,6 +655,69 @@ Inductive induced_preimage {L L' : Set} (f : L' -> L) (T : traversal_seq L -> Pr
 
 Hint Constructors induced_preimage : core.
 
+Lemma preimage_monotonic {L L' : Set} : forall (f : L' -> L) X (T T' : traversal_seq L -> Prop),
+  (forall Y, T Y -> T' Y) ->
+  induced_preimage f T X -> induced_preimage f T' X.
+Proof.
+  invert 1; eauto.
+Qed.
+
+Lemma preimage_step {L L' : Set} : forall (f : L' -> L) X Y Y' T,
+  induced_preimage f (step T Y) X ->
+  lift_traversal_seq f Y' = Y ->
+  step (induced_preimage f T) Y' X.
+Proof.
+  unfold step; propositional; simplify.
+  subst.
+  invert H.
+  constructor.
+  unfold lift_traversal_seq.
+  rewrite map_app.
+  assumption.
+Qed.
+
+Definition sum_inj {A A' B B' : Set} (f : A >-> B) (f' : A' >-> B') : A+A' >-> B+B'.
+Proof.
+  apply Injection with (f_inj := sum_fn f f').
+  intros; cases x; cases y; try discriminate.
+  invert H.
+  apply (H_inj _ _ f) in H1; equality.
+  invert H.
+  apply (H_inj _ _ f') in H1; equality.
+Defined.
+
+Lemma interleave_preimage {L L' M M': Set} : forall (X : traversal_seq (M + M')) T T' (f : M >-> L) (f' : M' >-> L'),
+  induced_preimage (sum_inj f f') (interleave T T') X <->
+  interleave (induced_preimage f T) (induced_preimage f' T') X.
+Proof.
+  propositional.
+  - induct X; invert H.
+    interleave_helper.
+    repeat interleave_simp; invert H3; invert H5.
+    change (step (interleave (induced_preimage f T) (induced_preimage f' T')) (lift_traversal_seq inl [Traversal m0 m]) X).
+    apply interleave_step_l.
+    eapply interleave_monotonic.
+    intros; eapply preimage_step; eauto.
+    eauto.
+    apply IHX.
+    constructor.
+    apply InterleaveWitness with (X0 := X') (Y0 := Y); eauto.
+    change (step (interleave (induced_preimage f T) (induced_preimage f' T')) (lift_traversal_seq inr [Traversal m0 m]) X).
+    apply interleave_step_r.
+    eapply interleave_monotonic.
+    eauto.
+    intros; eapply preimage_step; eauto.
+    apply IHX.
+    constructor.
+    apply InterleaveWitness with (X1 := X0) (Y := Y'); eauto.
+  - invert H; constructor; invert H0; invert H1.
+    interleave_helper.
+    induct X;
+    interleave_helper.
+    eapply IHX with (T := (step T [Traversal (f entrance0) (f exit0)])); eauto.
+    eapply IHX with (T' := (step T' [Traversal (f' entrance0) (f' exit0)])); eauto.
+Qed.
+
 Definition substate {L : Set} (g : state) (f : injection L g) : state.
   (* I'm assuming f is injective, which might not be the best definition *)
 Proof.
@@ -728,18 +741,27 @@ Proof.
   replacement (Traversal (f a) (f a)).
 Defined.
 
+Notation "g (+) g'" := (tensor_product g g') (at level 50, left associativity).
+Notation "g /~ f" := (quotient g f) (at level 45, left associativity).
+Notation "g |_ f" := (substate g f) (at level 45, left associativity).
+Notation "f [+] f'" := (sum_surj f f') (at level 50, left associativity).
+Notation "f <+> f'" := (sum_inj f f') (at level 50, left associativity).
+Notation "f >>->> f'" := (compose_surj f f') (at level 60, right associativity).
+Notation "f >->-> f'" := (compose_inj f f') (at level 60, right associativity).
+
+
 Inductive simulates (class : state -> Prop) : state -> Prop :=
   | SimulatesSelf : forall g, class g -> simulates class g
   | SimulatesTensorProduct : forall g g',
       simulates class g ->
       simulates class g' ->
-      simulates class (tensor_product g g')
+      simulates class (g (+) g')
   | SimulatesQuotient : forall {L : Set} (g : state) (f : surjection g L),
       simulates class g ->
-      simulates class (quotient g f)
+      simulates class (g /~ f)
   | SimulatesSubstate : forall {L : Set} (g : state) (f : injection L g),
       simulates class g ->
-      simulates class (substate g f)
+      simulates class (g |_ f)
   | Simulatesisomorphic : forall g g',
       simulates class g ->
       g == g' ->
@@ -747,8 +769,10 @@ Inductive simulates (class : state -> Prop) : state -> Prop :=
 
 Hint Constructors simulates : core.
 
+Notation "c ~~> g" := (simulates c g) (at level 70, no associativity).
+
 Lemma tensor_product_comm : forall g g',
-  tensor_product g g' == tensor_product g' g.
+  g (+) g' == g' (+) g.
 Proof.
   simplify.
   exists swap, swap.
@@ -762,24 +786,20 @@ Proof.
 Qed.
 
 Lemma tensor_product_assoc : forall g h i,
-  tensor_product g (tensor_product h i) == tensor_product (tensor_product g h) i.
+  g (+) (h (+) i) == (g (+) h) (+) i.
 Proof.
   simplify.
   exists assoc_l, assoc_r.
   apply Isomorphism; simplify;
   try equality.
   propositional.
-  repeat interleave_simp;
-  eapply interleaving_assoc in H2; eauto; first_order;
+  repeat interleave_simp.
+  eapply interleaving_assoc_r in H2; eauto; first_order.
   eapply InterleaveWitness; eauto.
   
   repeat interleave_simp.
-  eapply interleaving_assoc in H2; eauto; first_order.
-  eapply InterleaveWitness; eauto.
-  (* need interleaving_assoc_r and _l *)
-
-  try rewrite lift_compose_id in H2 by equality;
-  apply interleave_assoc.
+  eapply interleaving_assoc_l with (Z := (lift_traversal_seq assoc_l X)) in H4; first_order; eauto.
+  rewrite lift_compose_id; equality.
 Qed.
 
 Definition sum_0_r {L : Set} : L + Fin.t 0 -> L.
@@ -790,8 +810,29 @@ Proof.
   invert t.
 Defined.
 
+Definition sum_0_r_surj {L : Set} : L + Fin.t 0 ->> L.
+Proof.
+  apply Surjection with (f_surj := sum_0_r).
+  intro.
+  exists (inl y).
+  equality.
+Defined.
+
+Definition sum_0_r_inj {L : Set} : L + Fin.t 0 >-> L.
+Proof.
+  apply Injection with (f_inj := sum_0_r).
+  intros.
+  cases x; cases y; simplify; eauto;
+  try match goal with
+  | [ t : Fin.t 0 |- _ ] => invert t
+  end;
+  equality.
+Defined.
+
+Definition empty_state := indiscrete_on (Fin.t 0).
+
 Lemma tensor_product_id_r : forall g,
-  tensor_product g (indiscrete (Fin.t 0)) == g.
+  g (+) empty_state == g.
 Proof.
   simplify.
   exists sum_0_r, inl.
@@ -799,7 +840,8 @@ Proof.
   propositional.
   replace X with (lift_traversal_seq inl (lift_traversal_seq sum_0_r X) : traversal_seq (g + Fin.t 0))
     by (apply lift_compose_id; intros; cases x; try equality; invert t).
-  apply interleave_extends_l; eauto.
+  econstructor; eauto.
+  apply interleaving_empty_r; eauto.
   
   eapply interleave_preserves_l.
   replace (lift_traversal_seq inl (lift_traversal_seq sum_0_r X) : traversal_seq (g + Fin.t 0)) with X
@@ -808,7 +850,7 @@ Proof.
 Qed.
 
 Lemma tensor_product_id_l : forall g,
-  tensor_product (indiscrete (Fin.t 0)) g == g.
+  empty_state (+) g == g.
 Proof.
   intro.
   eapply isomorphic_trans.
@@ -817,7 +859,7 @@ Proof.
 Qed.
 
 Lemma quotient_quotient : forall {L L' : Set} (g : state) (f : g ->> L) (f' : L ->> L'),
-  quotient (quotient g f) f' == quotient g (compose_surj f' f).
+  g /~ f /~ f' == g /~ (f' >>->> f).
 Proof.
   intros.
   exists (fun x : L' => x), (fun x : L' => x); constructor; eauto.
@@ -844,7 +886,7 @@ Proof.
 Qed.
 
 Lemma quotient_identity : forall g,
-  quotient g (id_surj g) == g.
+  g /~ (id_surj g) == g.
 Proof.
   intro.
   destruct g.
@@ -859,7 +901,7 @@ Proof.
 Qed.
 
 Lemma substate_substate : forall {L L' : Set} (g : state) (f : L >-> g) (f' : L' >-> L),
-  substate (substate g f) f' == substate g (compose_inj f f').
+  g |_ f |_ f' == g |_ (f >->-> f').
 Proof.
   intros.
   exists (fun x : L' => x), (fun x : L' => x); constructor; eauto.
@@ -871,7 +913,7 @@ Proof.
 Qed.
 
 Lemma substate_identity : forall g,
-  substate g (id_inj g) == g.
+  g |_ (id_inj g) == g.
 Proof.
   intro.
   destruct g.
@@ -883,53 +925,74 @@ Proof.
 Qed.
 
 Lemma tensor_product_quotient : forall {L L' : Set} (g g' : state) (f : g ->> L) (f' : g' ->> L'),
-  exists (F : tensor_product g g' ->> L + L'),
-  tensor_product (quotient g f) (quotient g' f') == quotient (tensor_product g g') F.
+  g /~ f (+) g' /~ f' == (g (+) g') /~ (f [+] f').
 Proof.
   intros.
-  exists (sum_surj f f'). 
   exists id, id.
   apply Isomorphism; eauto.
   simplify.
   apply interleave_trcl_image.
 Qed.
 
-
-
 Lemma tensor_product_substate : forall {L L' : Set} (g g' : state) (f : L >-> g) (f' : L' >-> g'),
-  exists (F : L + L' >-> tensor_product g g'),
-  tensor_product (substate g f) (substate g' f') == substate (tensor_product g g') F.
+  g |_ f (+) g' |_ f' == (g (+) g') |_ (f <+> f').
 Proof.
   simplify.
-  exists (sum_inj f f').
-Admitted.
+  exists id, id.
+  apply Isomorphism; eauto.
+  simplify.
+  apply interleave_preimage.
+Qed.
 
-Record complement {A S : Set} (i : S >-> A) : Set := Complement {
+(*Record complement {A S : Set} (i : S >-> A) : Set := Complement {
   x_comp : A;
   H_comp : forall (x : S), ~ i x = x_comp
 }.
 
 Definition extend_from_subset {A S B extend_: Set} (i : S >-> A) (f : S -> B) : A -> B + complement i.
-Admitted.
+Admitted.*)
 
 Lemma quotient_substate : forall {L L' : Set} (g : state) (f : L >-> g) (f' : _ ->> L'),
   exists (S : Set) (F : g ->> S) (F' : L' >-> S),
-  quotient (substate g f) f' == substate (quotient g F) F'.
+  g |_ f /~ f' == g /~ F |_ F'.
 Proof.
-  intros.
+(*  intros.
   do 3 eexists.
   exists (fun x : L' => x), (fun x : L' => x); constructor; eauto.
   propositional; simplify.
   invert H.
   induct H0.
-  invert H.
+  invert H.*)
 Admitted.
 
 Lemma tensor_product_isomorphic : forall g g' h h',
   g == g' ->
   h == h' ->
-  tensor_product g h == tensor_product g' h'.
-Admitted.
+  g (+) h == g' (+) h'.
+Proof.
+  intros.
+  invert H; invert H0.
+  invert H; invert H1.
+  exists (sum_fn x x0), (sum_fn x2 x1).
+  invert H0; invert H.
+  constructor; simplify.
+  cases l; simplify; equality.
+  cases l'; simplify; equality.
+  propositional; invert H.
+  apply InterleaveWitness with (X1 := lift_traversal_seq x2 X0) (Y0 := lift_traversal_seq x1 Y).
+  apply H5; rewrite lift_compose_id; eauto.
+  apply H3; rewrite lift_compose_id; eauto.
+  eapply interleaving_lift; eauto.
+  rewrite lift_compose_id; trivial.
+  intro; cases x3; simplify.
+  rewrite H0; reflexivity.
+  rewrite H1; reflexivity.
+
+  apply InterleaveWitness with (X1 := lift_traversal_seq x X0) (Y0 := lift_traversal_seq x0 Y).
+  apply H5; assumption.
+  apply H3; assumption.
+  eapply interleaving_lift; eauto.
+Qed.
 
 Lemma quotient_isomorphic : forall {L : Set} (g g' : state) (q : g ->> L) (q' : g' ->> L) (f : g -> g') (f' : g' -> g),
   (* g == g', and ... *)
@@ -937,7 +1000,7 @@ Lemma quotient_isomorphic : forall {L : Set} (g g' : state) (q : g ->> L) (q' : 
   (* ... the isomorphism sends q to q' *)
   (forall (l : g), q l = q' (f l)) ->
   (forall (l' : g'), q' l' = q (f' l')) ->
-  quotient g q == quotient g' q'.
+  g /~ q == g' /~ q'.
 Proof.
   intros.
   exists (fun x : L => x), (fun x : L => x); constructor; eauto.
@@ -973,7 +1036,7 @@ Lemma substate_isomorphic : forall {L : Set} (g g' : state) (i : L >-> g) (i' : 
   (* ... the isomorphism sends i to i' *)
   (forall (l : L), i l = f' (i' l)) ->
   (forall (l : L), i' l = f (i l)) ->
-  substate g i == substate g' i'.
+  g |_ i == g' |_ i'.
 Proof.
   intros.
   exists (fun x : L => x), (fun x : L => x); constructor; eauto.
@@ -991,12 +1054,34 @@ Proof.
 Qed.
 
 Fixpoint tensor_product_multi (gs : list state) : state := match gs with
-  | [] => indiscrete (Fin.t 0)
-  | g :: gs' => tensor_product g (tensor_product_multi gs')
+  | [] => empty_state
+  | g :: gs' => g (+) tensor_product_multi gs'
 end.
 
+Notation "((+)) g" := (tensor_product_multi g) (at level 30, no associativity).
+
+Definition isomorphic_surj (g h : state) f f' : isomorphic_by g h f f' -> (g ->> h).
+Proof.
+  intro.
+  apply Surjection with (f_surj := f).
+  intro.
+  exists (f' y).
+  invert H.
+  eauto.
+Defined.
+
+Definition isomorphic_inj (g h : state) f f' : isomorphic_by g h f f' -> (g >-> h).
+Proof.
+  intro.
+  apply Injection with (f_inj := f).
+  intros.
+  invert H.
+  rewrite <- (H1 x), <- (H1 y).
+  f_equal; eauto.
+Defined.
+
 Lemma tensor_product_app : forall gs gs', 
-  tensor_product_multi (gs ++ gs') == tensor_product (tensor_product_multi gs) (tensor_product_multi gs').
+  ((+)) (gs ++ gs') == ((+)) gs (+) ((+)) gs'.
 Proof.
   induct gs; simplify.
   apply isomorphic_symm.
@@ -1008,25 +1093,78 @@ Proof.
   apply tensor_product_assoc.
 Qed.
 
-Notation "c ~~> g" := (simulates c g) (at level 70, no associativity).
+Lemma Forall_app : forall (A : Type) (P : A -> Prop) (xs ys : list A),
+  Forall P xs ->
+  Forall P ys ->
+  Forall P (xs ++ ys).
+Proof.
+  induct xs; eauto.
+  invert 1; intros.
+  constructor.
+  assumption.
+  apply IHxs; assumption.
+Qed.
 
 Lemma simulates_order : forall (class : state -> Prop) (g : state),
   class ~~> g ->
   exists (L : Set) (gs : list state) (q : _ ->> L) (i : g >-> L),
     Forall class gs /\
-    (substate (quotient (tensor_product_multi gs) q) i) == g.
+    ((+)) gs /~ q |_ i === g.
 Proof.
-  induct 1.
-  exists g, [g].
-  simplify.
-  eexists.
-  exists (id_inj g).
-  split.
-  repeat constructor; assumption.
-  eapply isomorphic_trans.
-  eapply substate_isomorphic.
-  (* a mess, unless I can define substate_isomorphic better *)
+  induct 1;
+  repeat match goal with
+    | [ H : exists _, _ |- _ ] => invert H
+  end; propositional.
+  - exists g, [g], sum_0_r_surj, (id_inj _).
+    propositional; eauto.
+    (*exists id, id.*)
+    constructor; eauto.
+    propositional; simplify.
+    repeat constructor.
+    simplify.
+    erewrite <- lift_compose_id with (f := inl) (g0 := sum_0_r); eauto.
+    constructor.
+    apply InterleaveWitness with (X0 := X) (Y := []); eauto.
+    apply interleaving_empty_r; eauto.
+    invert H0.
+    simplify.
+    eapply tr_closure_minimal; [ .. | eauto ].
+    exact (Htr g).
+    clear; invert 1.
+    invert H0.
+    cases Y.
+    apply interleaving_empty_r in H2; subst.
+    rewrite lift_compose_id; eauto.
+    destruct t; invert entrance.
+  - exists (x3+x)%type, (x4 ++ x0).
+    pose proof (tensor_product_app x4 x0).
+    invert H3; invert H6.
+    apply isomorphic_surj in H3.
+    exists (x5 [+] x1 >>->> H3).
+    exists (x6 <+> x2).
+    clear x7; clear x8.
+    split.
+    apply Forall_app; assumption.
+    constructor; eauto.
+    invert H4; invert H5.
+    repeat match goal with
+    | [ H : context[id (id _)] |- _ ] => clear H
+    | [ H : Forall class _ |- _ ] => clear H
+    end.
+    propositional; simplify.
+    invert H1.
+    specialize (H10 X0); rewrite lift_id in H10; apply H10 in H2.
+    specialize (H8 Y); rewrite lift_id in H8; apply H8 in H4.
+    invert H2; invert H4.
+
+
+    rewrite -> . rewrite H10 in H2.
+    invert H2; invert H4.
+
+    constructor.
 Admitted.
+
+tensor_product_multi x0 + tensor_product_multi x4 ->> tensor_product_multi (x0 ++ x4)
 
 Definition inj_0 (S : Set) : Fin.t 0 >-> S.
 Proof.
@@ -1037,7 +1175,7 @@ Defined.
 
 Lemma all_simulate_empty : forall class,
   (exists g, class g) ->
-  class ~~> indiscrete (Fin.t 0).
+  class ~~> indiscrete_on (Fin.t 0).
 Proof.
   invert 1.
   eapply Simulatesisomorphic.

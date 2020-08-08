@@ -104,7 +104,7 @@ Definition lift_traversal_seq {L L' : Set} (f : L -> L') : traversal_seq L -> tr
   map (fun x => match x with Traversal a b => Traversal (f a) (f b) end).
 
 Lemma lift_id : forall (L : Set) (X : traversal_seq L),
-  lift_traversal_seq (fun a => a) X = X.
+  lift_traversal_seq id X = X.
 Proof.
   induct X; simplify; trivial.
   cases a.
@@ -193,6 +193,8 @@ Definition isomorphic (g g' : state) : Prop := exists f f', isomorphic_by g g' f
 
 Notation "x == y" := (isomorphic x y) (at level 70, no associativity).
 
+Notation "x === y" := (isomorphic_by x y id id) (at level 70, no associativity).
+
 (* this is an equivalence relation *)
 Lemma isomorphic_refl : forall g : state, g == g.
 Proof.
@@ -231,7 +233,6 @@ Proof.
   apply H5; apply H3.
   assumption.
 Qed.
-
 
 Lemma common_decomposition : forall {L} (A B C D : list L),
   A ++ B = C ++ D ->
@@ -570,23 +571,23 @@ Proof.
 Qed.
 
 (* indiscrete (i.e. maximally-connected) gadget with locations S *)
-Definition indiscrete (S : Set) : state.
+Definition indiscrete_on (S : Set) : state.
 Proof.
   eapply State with (locs := S) (legal := fun _ => True); easy.
 Defined.
 
-Example wire := indiscrete (Fin.t 2).
+Example wire := indiscrete_on (Fin.t 2).
 
-Lemma indiscrete_legal : forall S X, indiscrete S X.
+Lemma indiscrete_legal : forall S X, indiscrete_on S X.
 Proof. easy. Qed.
 
 Lemma indiscrete_refl : forall (S : Set) X,
-  indiscrete S == traverse (indiscrete S) X (indiscrete_legal X).
+  indiscrete_on S == traverse (indiscrete_on S) X (indiscrete_legal X).
 Proof.
   intros.
   exists
-    (fun x : indiscrete S => x : traverse (indiscrete S) X (indiscrete_legal X)),
-    (fun x : traverse (indiscrete S) X (indiscrete_legal X) => x : indiscrete S).
+    (fun x : indiscrete_on S => x : traverse (indiscrete_on S) X (indiscrete_legal X)),
+    (fun x : traverse (indiscrete_on S) X (indiscrete_legal X) => x : indiscrete_on S).
   constructor; easy.
 Qed.
 
@@ -597,15 +598,15 @@ Proof.
 Defined.
 
 (* discrete (i.e. minimally-connected) gadget with locations S *)
-Definition discrete (S : Set) : state := minimal_gadget_with (fun x : traversal_seq S => False).
+Definition discrete_on (S : Set) : state := minimal_gadget_with (fun x : traversal_seq S => False).
 
 Lemma discrete_refl : forall (S : Set) X,
-  indiscrete S == traverse (indiscrete S) X (indiscrete_legal X).
+  indiscrete_on S == traverse (indiscrete_on S) X (indiscrete_legal X).
 Proof.
   intros.
   exists
-    (fun x : indiscrete S => x : traverse (indiscrete S) X (indiscrete_legal X)),
-    (fun x : traverse (indiscrete S) X (indiscrete_legal X) => x : indiscrete S).
+    (fun x : indiscrete_on S => x : traverse (indiscrete_on S) X (indiscrete_legal X)),
+    (fun x : traverse (indiscrete_on S) X (indiscrete_legal X) => x : indiscrete_on S).
   constructor; easy.
 Qed.
 
