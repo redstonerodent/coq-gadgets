@@ -188,93 +188,49 @@ Proof.
   f_equal; equality.
 Qed.
 
-Inductive isomorphic_by (g g' : state) f f' : Prop :=
-  | Isomorphism :
-    (forall (l : g), f' (f l) = l) ->
-    (forall (l' : g'), f (f' l') = l') ->
-    (forall (X : traversal_seq g), legal g' (lift_traversal_seq f X) <-> legal g X) ->
-    isomorphic_by g g' f f'
-.
+Record isomorphism (g g' : state) := Isomorphism {
+  f_iso : g -> g';
+  f'_iso : g' -> g;
+  H_iso_l : forall l : g, f'_iso (f_iso l) = l;
+  H_iso_r : forall r : g', f_iso (f'_iso r) = r;
+  H_iso_iff : forall (X : traversal_seq g), legal g' (lift_traversal_seq f_iso X) <-> legal g X
+}.
 
-Hint Constructors isomorphic_by : core.
+(*Definition isomorphic (g g' : state) : Prop := exists x : isomorphism g g', True.*)
 
-Notation "g =[ f | f' ]= g'" := (isomorphic_by g g' f f') (at level 70, no associativity).
-
-Definition isomorphic (g g' : state) : Prop := exists f f', isomorphic_by g g' f f'.
-
-Notation "x == y" := (isomorphic x y) (at level 70, no associativity).
+Notation "x == y" := (isomorphism x y) (at level 70, no associativity).
 
 (* this is an equivalence relation *)
-Lemma isomorphic_refl_by : forall g : state, g =[id | id]= g.
+Definition isomorphic_refl : forall g : state, g == g.
 Proof.
   intro.
-  apply Isomorphism; trivial.
-  propositional; rewrite lift_id in *; assumption.
-Qed.
-
-Lemma isomorphic_refl : forall g : state, g == g.
-Proof.
-  intro.
-  exists id, id; apply isomorphic_refl_by.
-Qed.
-
-Lemma isomorphic_symm_by : forall (g h : state) f f',
-  g =[f | f']= h -> h =[f' | f]= g.
-Proof.
-  simplify.
-  invert H.
-  apply Isomorphism; trivial.
+  apply Isomorphism with (f_iso := id)  (f'_iso := id); try equality.
   simplify; propositional.
-  erewrite <- lift_compose_id by eassumption.
-  rewrite H2.
-  assumption.
-  rewrite <- H2.
-  rewrite lift_compose_id; assumption.
-Qed.
+Defined.
 
-Lemma isomorphic_symm : forall (g h : state),
+Definition isomorphic_symm : forall (g h : state),
   g == h -> h == g.
 Proof.
-  simplify.
-  invert H; invert H0.
-  exists x0, x.
-  eauto using isomorphic_symm_by.
-Qed.
-
-Lemma isomorphic_trans_by : forall (g h i : state) f f' e e' ef f'e',
-  g =[f | f']= h -> 
-  h =[e | e']= i ->
-  (forall s, ef s = e (f s)) ->
-  (forall s, f'e' s = f' (e' s)) ->
-  g =[ef | f'e']= i.
-Proof.
   intros.
-  invert H; invert H0.
-  apply Isomorphism; try equality.
-  propositional.
-  apply H5; apply H7.
-  rewrite lift_compose.
-  erewrite lift_extensionality; eauto.
-  rewrite <- lift_compose.
-  erewrite lift_extensionality; [ .. | exact H1 ].
-  rewrite lift_compose.
-  rewrite <- lift_compose.
-  apply H7; apply H5.
-  assumption.
-Qed.
+  destruct H.
+  eapply Isomorphism with (f_iso := f'_iso0) (f'_iso := f_iso0); try equality.
+  simplify.
+  rewrite <- H_iso_iff0.
+  rewrite lift_compose_id; propositional.
+Defined.
 
-Lemma isomorphic_trans : forall (g h i : state),
+Definition isomorphic_trans : forall (g h i : state),
   g == h -> h == i -> g == i.
 Proof.
   intros.
-  invert H; invert H0; invert H; invert H1.
-  exists (fun s => x0 (x s)), (fun s => x2 (x1 s)).
-  eauto using isomorphic_trans_by.
-Qed.
-
-(* the stronger condition: states are identical except for the proofs they're states *)
-Notation "x === y" := (isomorphic_by x y id id) (at level 70, no associativity).
-
+  invert H; invert H0. 
+  apply Isomorphism with (f_iso := fun x => f_iso1 (f_iso0 x)) (f'_iso := fun x => f'_iso0 (f'_iso1 x));
+  try equality.
+  intro.
+  rewrite <- lift_compose.
+  rewrite H_iso_iff1, H_iso_iff0.
+  propositional.
+Defined.
 
 Lemma common_decomposition : forall {L} (A B C D : list L),
   A ++ B = C ++ D ->
@@ -623,15 +579,16 @@ Example wire := indiscrete_on (Fin.t 2).
 Lemma indiscrete_legal : forall S X, indiscrete_on S X.
 Proof. easy. Qed.
 
-Lemma indiscrete_refl : forall (S : Set) X,
+Definition indiscrete_refl : forall (S : Set) X,
   indiscrete_on S == traverse (indiscrete_on S) X (indiscrete_legal X).
 Proof.
   intros.
-  exists
-    (fun x : indiscrete_on S => x : traverse (indiscrete_on S) X (indiscrete_legal X)),
-    (fun x : traverse (indiscrete_on S) X (indiscrete_legal X) => x : indiscrete_on S).
-  constructor; easy.
-Qed.
+  simplify.
+  apply Isomorphism with
+    (f_iso := fun x : indiscrete_on S => x : traverse (indiscrete_on S) X (indiscrete_legal X))
+    (f'_iso := fun x : traverse (indiscrete_on S) X (indiscrete_legal X) => x : indiscrete_on S);
+  equality.
+Defined.
 
 Definition minimal_gadget_with {L : Set} (T : traversal_seq L -> Prop) : state.
 Proof.
@@ -642,34 +599,33 @@ Defined.
 (* discrete (i.e. minimally-connected) gadget with locations S *)
 Definition discrete_on (S : Set) : state := minimal_gadget_with (fun x : traversal_seq S => False).
 
-Lemma discrete_refl : forall (S : Set) X,
+Definition discrete_refl : forall (S : Set) X,
   indiscrete_on S == traverse (indiscrete_on S) X (indiscrete_legal X).
 Proof.
   intros.
-  exists
-    (fun x : indiscrete_on S => x : traverse (indiscrete_on S) X (indiscrete_legal X)),
-    (fun x : traverse (indiscrete_on S) X (indiscrete_legal X) => x : indiscrete_on S).
-  constructor; easy.
-Qed.
+  apply Isomorphism with
+    (f_iso := fun x : indiscrete_on S => x : traverse (indiscrete_on S) X (indiscrete_legal X))
+    (f'_iso := fun x : traverse (indiscrete_on S) X (indiscrete_legal X) => x : indiscrete_on S);
+  equality.
+Defined.
 
-Lemma unique_1_loc_state : forall (g g' : state),
-  (exists x : g, forall x', x' = x) ->
-  (exists y : g', forall y', y' = y) ->
+Definition unique_1_loc_state : forall (g g' : state) (x : g) (y : g'),
+  (forall x', x' = x) ->
+  (forall y', y' = y) ->
   g == g'.
 Proof.
   intros.
-  invert H; invert H0; destruct g,g'; simplify.
-  exists (fun _ => x0), (fun _ => x).
-  constructor; eauto.
-  propositional; clear H0.
-  all: induct X; [eauto | destruct a; simplify].
-  
-  rewrite (H1 entrance0), (H1 exit0).
-  eapply Hsl0; simplify; eauto.
+  apply Isomorphism with (f_iso := fun _ => y) (f'_iso := fun _ => x); try equality.
+  propositional; clear H1; induct X;
+  try apply Hne;
+  destruct a.
+  rewrite (H entrance0), (H exit0).
+  eapply Hsl; eauto.
   rewrite (cons_app_1 _ X).
-  replace X with ([] ++ X) by equality; eauto.
+  replace X with ([] ++ X) by equality.
+  eauto.
   
-  eapply Hsl1; simplify; eauto.
+  eapply Hsl; simplify; eauto.
   rewrite (cons_app_1 _ (lift_traversal_seq _ X)).
-  replace (lift_traversal_seq (fun _ : locs0 => x0) X) with ([] ++ (lift_traversal_seq (fun _ : locs0 => x0) X)) by equality; eauto.
-Qed.
+  replace (lift_traversal_seq (fun _ : g => y) X) with ([] ++ (lift_traversal_seq (fun _ : g => y) X)) by equality; eauto.
+Defined.

@@ -777,11 +777,14 @@ Hint Constructors simulates : core.
 
 Notation "c ~~> g" := (simulates c g) (at level 70, no associativity).
 
-Lemma tensor_product_comm_by : forall g g',
-  g (+) g' =[swap | swap]= g' (+) g.
+Definition tensor_product_comm : forall g g',
+  g (+) g' == g' (+) g.
 Proof.
   simplify.
-  apply Isomorphism; simplify;
+  apply Isomorphism with (f_iso := swap) (f'_iso := swap); intro.
+  cases l; equality.
+  cases r; equality.
+  ; simplify;
   try equality.
   propositional;
   invert H;
