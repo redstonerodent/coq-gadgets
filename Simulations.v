@@ -213,6 +213,12 @@ Proof.
   exists x; propositional; interleave_helper.
 Qed.
 
+Lemma interleaving_empty {L L' : Set} : forall (X : traversal_seq L) (Y : traversal_seq L'),
+  interleaving X Y [] -> X = [] /\ Y = [].
+Proof.
+  invert 1; equality.
+Qed.
+
 Lemma interleaving_empty_l {L L' : Set} : forall (X : traversal_seq L') Y,
   Y = (lift_traversal_seq inr X : traversal_seq (L+L')) <->
   interleaving [] X Y.
@@ -771,11 +777,10 @@ Hint Constructors simulates : core.
 
 Notation "c ~~> g" := (simulates c g) (at level 70, no associativity).
 
-Lemma tensor_product_comm : forall g g',
-  g (+) g' == g' (+) g.
+Lemma tensor_product_comm_by : forall g g',
+  g (+) g' =[swap | swap]= g' (+) g.
 Proof.
   simplify.
-  exists swap, swap.
   apply Isomorphism; simplify;
   try equality.
   propositional;
@@ -785,11 +790,10 @@ Proof.
   eapply InterleaveWitness; eauto.
 Qed.
 
-Lemma tensor_product_assoc : forall g h i,
-  g (+) (h (+) i) == (g (+) h) (+) i.
+Lemma tensor_product_assoc_by : forall g h i,
+  g (+) (h (+) i) =[assoc_l | assoc_r]= (g (+) h) (+) i.
 Proof.
   simplify.
-  exists assoc_l, assoc_r.
   apply Isomorphism; simplify;
   try equality.
   propositional.
@@ -801,6 +805,14 @@ Proof.
   eapply interleaving_assoc_l with (Z := (lift_traversal_seq assoc_l X)) in H4; first_order; eauto.
   rewrite lift_compose_id; equality.
 Qed.
+
+Definition sum_0_l {L : Set} : Fin.t 0 + L -> L.
+Proof.
+  intro.
+  cases H.
+  invert t.
+  exact l.
+Defined.
 
 Definition sum_0_r {L : Set} : L + Fin.t 0 -> L.
 Proof.
@@ -831,11 +843,10 @@ Defined.
 
 Definition empty_state := indiscrete_on (Fin.t 0).
 
-Lemma tensor_product_id_r : forall g,
-  g (+) empty_state == g.
+Lemma tensor_product_id_r_by : forall g,
+  g (+) empty_state =[ sum_0_r | inl ]= g.
 Proof.
-  simplify.
-  exists sum_0_r, inl.
+  intro.
   apply Isomorphism; simplify; [ cases l; [ equality | invert t ] | equality | .. ].
   propositional.
   replace X with (lift_traversal_seq inl (lift_traversal_seq sum_0_r X) : traversal_seq (g + Fin.t 0))
@@ -849,20 +860,34 @@ Proof.
   eauto.
 Qed.
 
+Lemma tensor_product_id_l_by : forall g,
+  empty_state (+) g =[ sum_0_l | inr ]= g.
+Proof.
+  intro.
+  eapply isomorphic_trans_by.
+  apply tensor_product_comm_by.
+  apply tensor_product_id_r_by.
+  simplify; equality.
+  simplify; equality.
+Qed.
+
+Lemma tensor_product_id_r : forall g,
+  g (+) empty_state == g.
+Proof.
+  do 2 eexists; apply tensor_product_id_r_by.
+Qed.
+
 Lemma tensor_product_id_l : forall g,
   empty_state (+) g == g.
 Proof.
-  intro.
-  eapply isomorphic_trans.
-  apply tensor_product_comm.
-  apply tensor_product_id_r.
+  do 2 eexists; apply tensor_product_id_l_by.
 Qed.
 
-Lemma quotient_quotient : forall {L L' : Set} (g : state) (f : g ->> L) (f' : L ->> L'),
-  g /~ f /~ f' == g /~ (f' >>->> f).
+Lemma quotient_quotient_by : forall {L L' : Set} (g : state) (f : g ->> L) (f' : L ->> L'),
+  g /~ f /~ f' === g /~ (f' >>->> f).
 Proof.
   intros.
-  exists (fun x : L' => x), (fun x : L' => x); constructor; eauto.
+  constructor; eauto.
   propositional;
   simplify.
   eapply tr_closure_monotonic; [ intros | eassumption ].
@@ -885,12 +910,12 @@ Proof.
   eapply lift_replace; assumption.
 Qed.
 
-Lemma quotient_identity : forall g,
-  g /~ (id_surj g) == g.
+Lemma quotient_identity_by : forall g,
+  g /~ (id_surj g) === g.
 Proof.
   intro.
   destruct g.
-  exists (fun x : locs => x), (fun x : locs => x); constructor;
+  constructor;
   simplify; eauto.
   propositional; eauto.
   rewrite <- lift_id; eauto.
@@ -900,11 +925,11 @@ Proof.
   eapply tr_closure_minimal; eauto.
 Qed.
 
-Lemma substate_substate : forall {L L' : Set} (g : state) (f : L >-> g) (f' : L' >-> L),
-  g |_ f |_ f' == g |_ (f >->-> f').
+Lemma substate_substate_by : forall {L L' : Set} (g : state) (f : L >-> g) (f' : L' >-> L),
+  g |_ f |_ f' === g |_ (f >->-> f').
 Proof.
   intros.
-  exists (fun x : L' => x), (fun x : L' => x); constructor; eauto.
+  constructor; eauto.
   propositional;
   simplify;
   invert H; try invert H0;
@@ -912,33 +937,31 @@ Proof.
   rewrite lift_compose in *; assumption.
 Qed.
 
-Lemma substate_identity : forall g,
-  g |_ (id_inj g) == g.
+Lemma substate_identity_by : forall g,
+  g |_ (id_inj g) === g.
 Proof.
   intro.
   destruct g.
-  exists (fun x : locs => x), (fun x : locs => x); constructor; eauto; simplify.
+  constructor; eauto; simplify.
   propositional;
   [ constructor | invert H ];
   simplify;
   trivial.
 Qed.
 
-Lemma tensor_product_quotient : forall {L L' : Set} (g g' : state) (f : g ->> L) (f' : g' ->> L'),
-  g /~ f (+) g' /~ f' == (g (+) g') /~ (f [+] f').
+Lemma tensor_product_quotient_by : forall {L L' : Set} (g g' : state) (f : g ->> L) (f' : g' ->> L'),
+  g /~ f (+) g' /~ f' === (g (+) g') /~ (f [+] f').
 Proof.
   intros.
-  exists id, id.
   apply Isomorphism; eauto.
   simplify.
   apply interleave_trcl_image.
 Qed.
 
-Lemma tensor_product_substate : forall {L L' : Set} (g g' : state) (f : L >-> g) (f' : L' >-> g'),
-  g |_ f (+) g' |_ f' == (g (+) g') |_ (f <+> f').
+Lemma tensor_product_substate_by : forall {L L' : Set} (g g' : state) (f : L >-> g) (f' : L' >-> g'),
+  g |_ f (+) g' |_ f' === (g (+) g') |_ (f <+> f').
 Proof.
   simplify.
-  exists id, id.
   apply Isomorphism; eauto.
   simplify.
   apply interleave_preimage.
@@ -952,9 +975,9 @@ Qed.
 Definition extend_from_subset {A S B extend_: Set} (i : S >-> A) (f : S -> B) : A -> B + complement i.
 Admitted.*)
 
-Lemma quotient_substate : forall {L L' : Set} (g : state) (f : L >-> g) (f' : _ ->> L'),
+Lemma quotient_substate_by : forall {L L' : Set} (g : state) (f : L >-> g) (f' : _ ->> L'),
   exists (S : Set) (F : g ->> S) (F' : L' >-> S),
-  g |_ f /~ f' == g /~ F |_ F'.
+  g |_ f /~ f' === g /~ F |_ F'.
 Proof.
 (*  intros.
   do 3 eexists.
@@ -965,45 +988,44 @@ Proof.
   invert H.*)
 Admitted.
 
-Lemma tensor_product_isomorphic : forall g g' h h',
-  g == g' ->
-  h == h' ->
-  g (+) h == g' (+) h'.
+Lemma tensor_product_isomorphic_by : forall g g' h h' f f' e e',
+  g =[f | f']= g' ->
+  h =[e | e']= h' ->
+  g (+) h =[sum_fn f e | sum_fn f' e']= g' (+) h'.
 Proof.
   intros.
   invert H; invert H0.
-  invert H; invert H1.
-  exists (sum_fn x x0), (sum_fn x2 x1).
-  invert H0; invert H.
   constructor; simplify.
   cases l; simplify; equality.
   cases l'; simplify; equality.
-  propositional; invert H.
-  apply InterleaveWitness with (X1 := lift_traversal_seq x2 X0) (Y0 := lift_traversal_seq x1 Y).
-  apply H5; rewrite lift_compose_id; eauto.
+  propositional.
+  invert H0.
+  apply InterleaveWitness with (X1 := lift_traversal_seq f' X0) (Y0 := lift_traversal_seq e' Y).
   apply H3; rewrite lift_compose_id; eauto.
+  apply H5; rewrite lift_compose_id; eauto.
   eapply interleaving_lift; eauto.
   rewrite lift_compose_id; trivial.
-  intro; cases x3; simplify.
-  rewrite H0; reflexivity.
+  intro; cases x; simplify.
   rewrite H1; reflexivity.
+  rewrite H; reflexivity.
 
-  apply InterleaveWitness with (X1 := lift_traversal_seq x X0) (Y0 := lift_traversal_seq x0 Y).
-  apply H5; assumption.
+  invert H0.
+  apply InterleaveWitness with (X1 := lift_traversal_seq f X0) (Y0 := lift_traversal_seq e Y).
   apply H3; assumption.
+  apply H5; assumption.
   eapply interleaving_lift; eauto.
 Qed.
 
-Lemma quotient_isomorphic : forall {L : Set} (g g' : state) (q : g ->> L) (q' : g' ->> L) (f : g -> g') (f' : g' -> g),
+Lemma quotient_isomorphic_by : forall {L : Set} (g g' : state) (q : g ->> L) (q' : g' ->> L) (f : g -> g') (f' : g' -> g),
   (* g == g', and ... *)
-  isomorphic_by g g' f f' ->
+  g =[ f | f' ]= g' ->
   (* ... the isomorphism sends q to q' *)
   (forall (l : g), q l = q' (f l)) ->
   (forall (l' : g'), q' l' = q (f' l')) ->
-  g /~ q == g' /~ q'.
+  g /~ q === g' /~ q'.
 Proof.
   intros.
-  exists (fun x : L => x), (fun x : L => x); constructor; eauto.
+  constructor; eauto.
   propositional;
   simplify.
   eapply tr_closure_monotonic; [ .. | eassumption ].
@@ -1030,16 +1052,16 @@ Proof.
   assumption.
 Qed.
 
-Lemma substate_isomorphic : forall {L : Set} (g g' : state) (i : L >-> g) (i' : L >-> g') (f : g -> g') (f' : g' -> g),
+Lemma substate_isomorphic_by : forall {L : Set} (g g' : state) (i : L >-> g) (i' : L >-> g') (f : g -> g') (f' : g' -> g),
   (* g == g', and ... *)
-  isomorphic_by g g' f f' ->
+  g =[f | f']= g' ->
   (* ... the isomorphism sends i to i' *)
   (forall (l : L), i l = f' (i' l)) ->
   (forall (l : L), i' l = f (i l)) ->
-  g |_ i == g' |_ i'.
+  g |_ i === g' |_ i'.
 Proof.
   intros.
-  exists (fun x : L => x), (fun x : L => x); constructor; eauto.
+  constructor; eauto.
   invert H.
   propositional; simplify;
   invert H;
@@ -1053,14 +1075,8 @@ Proof.
   apply H4; assumption.
 Qed.
 
-Fixpoint tensor_product_multi (gs : list state) : state := match gs with
-  | [] => empty_state
-  | g :: gs' => g (+) tensor_product_multi gs'
-end.
 
-Notation "((+)) g" := (tensor_product_multi g) (at level 30, no associativity).
-
-Definition isomorphic_surj (g h : state) f f' : isomorphic_by g h f f' -> (g ->> h).
+Definition isomorphic_surj (g h : state) f f' : g =[f | f']= h -> (g ->> h).
 Proof.
   intro.
   apply Surjection with (f_surj := f).
@@ -1070,7 +1086,7 @@ Proof.
   eauto.
 Defined.
 
-Definition isomorphic_inj (g h : state) f f' : isomorphic_by g h f f' -> (g >-> h).
+Definition isomorphic_inj (g h : state) f f' : g =[f | f']= h -> (g >-> h).
 Proof.
   intro.
   apply Injection with (f_inj := f).
@@ -1080,13 +1096,84 @@ Proof.
   f_equal; eauto.
 Defined.
 
-Lemma tensor_product_app : forall gs gs', 
-  ((+)) (gs ++ gs') == ((+)) gs (+) ((+)) gs'.
+Fixpoint tensor_product_multi (gs : list state) : state := match gs with
+  | [] => empty_state
+  | g :: gs' => g (+) tensor_product_multi gs'
+end.
+
+Notation "((+)) g" := (tensor_product_multi g) (at level 30, no associativity).
+
+Fixpoint multi_assoc_l {gs hs : list state} : ((+)) (gs ++ hs) -> ((+)) gs (+) ((+)) hs :=
+  match gs with
+  | nil => inr
+  | g :: gs' => fun x => match x with
+    | inl a => inl (inl a)
+    | inr a => match (multi_assoc_l a) with
+      | inl b => inl (inr b)
+      | inr b => inr b
+      end
+    end
+  end.
+
+Fixpoint multi_assoc_r {gs hs : list state} : ((+)) gs (+) ((+)) hs -> ((+)) (gs ++ hs).
+(*  match gs with
+  | g :: gs' => fun x => match x with
+    | inl a => match a with
+      | inl b => inl b
+      | inr b => inr (multi_assoc_r b)
+      end
+    | inr a => inr (multi_assoc_r a)
+    end
+  end.
+
+*)
+Proof.
+  induct gs; intro.
+  exact (sum_0_l H).
+  cases H.
+  cases l.
+  exact (inl l).
+  eapply inl in l.
+  apply multi_assoc_r in l.
+  exact (inr l).
+  eapply inr in l.
+  apply multi_assoc_r in l.
+  exact (inr l).
+Defined.
+
+Lemma tensor_product_app_by : forall gs gs',
+  ((+)) (gs ++ gs') =[multi_assoc_l | multi_assoc_r]= ((+)) gs (+) ((+)) gs'.
 Proof.
   induct gs; simplify.
-  apply isomorphic_symm.
-  apply tensor_product_id_l.
-  eapply isomorphic_trans.
+  apply isomorphic_symm_by, tensor_product_id_l_by.
+  specialize (IHgs gs').
+  invert IHgs; simplify.
+  constructor; simplify;
+  repeat (match goal with
+  | [ H : _ + _ |- _ ] => cases H
+  | [ |- context[match ?x with _ => _ end]] => cases x
+  | [ H : context[match ?x with _ => _ end] |- _ ] => cases x
+  end; try equality).
+  clear.
+  propositional; induct X; simplify.
+  apply InterleaveWitness with (X := []) (Y := []); eauto.
+  constructor; equality.
+  repeat interleave_simp.
+  invert H.
+  apply interleaving_empty in H2; propositional; subst.
+  invert H0.
+  apply interleaving_empty in H3; propositional; subst.
+  eapply InterleaveWitness; eauto.
+  
+  invert H2.
+  apply interleaving
+  apply interleave_nonempty_r in H.
+  split; invert 1.
+  eapply interleaving_assoc_l in H5.
+  propositional.
+  invert H2.
+  interleave_helper.
+  assoc
   apply tensor_product_isomorphic.
   apply isomorphic_refl.
   apply IHgs.
@@ -1109,7 +1196,7 @@ Lemma simulates_order : forall (class : state -> Prop) (g : state),
   class ~~> g ->
   exists (L : Set) (gs : list state) (q : _ ->> L) (i : g >-> L),
     Forall class gs /\
-    ((+)) gs /~ q |_ i === g.
+    ((+)) gs /~ q |_ i == g.
 Proof.
   induct 1;
   repeat match goal with
@@ -1117,25 +1204,15 @@ Proof.
   end; propositional.
   - exists g, [g], sum_0_r_surj, (id_inj _).
     propositional; eauto.
-    (*exists id, id.*)
-    constructor; eauto.
-    propositional; simplify.
-    repeat constructor.
     simplify.
-    erewrite <- lift_compose_id with (f := inl) (g0 := sum_0_r); eauto.
-    constructor.
-    apply InterleaveWitness with (X0 := X) (Y := []); eauto.
-    apply interleaving_empty_r; eauto.
-    invert H0.
-    simplify.
-    eapply tr_closure_minimal; [ .. | eauto ].
-    exact (Htr g).
-    clear; invert 1.
-    invert H0.
-    cases Y.
-    apply interleaving_empty_r in H2; subst.
-    rewrite lift_compose_id; eauto.
-    destruct t; invert entrance.
+    apply isomorphic_trans with (h := (g (+) empty_state) /~ sum_0_r_surj).
+    exists id, id.
+    apply substate_identity with (g := (g (+) empty_state) /~ sum_0_r_surj).
+    apply isomorphic_trans with (h := g /~ id_surj _).
+    2: exists id, id; apply quotient_identity.
+    exists id, id;
+    eapply quotient_isomorphic;
+    eauto using tensor_product_id_r_by.
   - exists (x3+x)%type, (x4 ++ x0).
     pose proof (tensor_product_app x4 x0).
     invert H3; invert H6.
@@ -1145,6 +1222,30 @@ Proof.
     clear x7; clear x8.
     split.
     apply Forall_app; assumption.
+    apply isomorphic_trans with (h := ((+)) (x4 ++ x0) /~ H3 /~ (x5 [+] x1) |_ (x6 <+> x2)).
+    apply isomorphic_symm.
+    exists id, id. 
+    eapply substate_isomorphic; [exact (quotient_quotient (((+)) (x4 ++ x0)) H3 (x5 [+] x1)) | eauto | eauto ].
+    
+    apply isomorphic_trans with (h := (((+)) x4 (+) ((+)) x0) /~ (x5 [+] x1) |_ (x6 <+> x2)).
+    exists id, id.
+    eapply substate_isomorphic.
+    eapply quotient_isomorphic.
+    eapply tensor_product_app.
+    pose proof (quotient_identity
+    apply quotient_identity.
+    
+    exact (quotient_quotient (((+)) (x4 ++ x0)) H3 (x5 [+] x1)).
+
+      
+
+
+    2: eapply tensor_product_isomorphic; eassumption.
+
+    admit.
+
+
+
     constructor; eauto.
     invert H4; invert H5.
     repeat match goal with

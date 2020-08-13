@@ -179,6 +179,15 @@ Proof.
   all: unfold lift_traversal_seq; repeat rewrite map_app; eauto.
 Qed.
 
+Lemma lift_extensionality : forall {L L' : Set} (f f' : L -> L'),
+  (forall x, f x = f' x) ->
+  forall X, lift_traversal_seq f X = lift_traversal_seq f' X.
+Proof.
+  induct X; eauto.
+  destruct a; simplify.
+  f_equal; equality.
+Qed.
+
 Inductive isomorphic_by (g g' : state) f f' : Prop :=
   | Isomorphism :
     (forall (l : g), f' (f l) = l) ->
@@ -189,26 +198,31 @@ Inductive isomorphic_by (g g' : state) f f' : Prop :=
 
 Hint Constructors isomorphic_by : core.
 
+Notation "g =[ f | f' ]= g'" := (isomorphic_by g g' f f') (at level 70, no associativity).
+
 Definition isomorphic (g g' : state) : Prop := exists f f', isomorphic_by g g' f f'.
 
 Notation "x == y" := (isomorphic x y) (at level 70, no associativity).
 
-Notation "x === y" := (isomorphic_by x y id id) (at level 70, no associativity).
-
 (* this is an equivalence relation *)
-Lemma isomorphic_refl : forall g : state, g == g.
+Lemma isomorphic_refl_by : forall g : state, g =[id | id]= g.
 Proof.
   intro.
-  exists (fun x => x), (fun x => x); apply Isomorphism; trivial.
+  apply Isomorphism; trivial.
   propositional; rewrite lift_id in *; assumption.
 Qed.
 
-Lemma isomorphic_symm : forall (g h : state),
-  g == h -> h == g.
+Lemma isomorphic_refl : forall g : state, g == g.
+Proof.
+  intro.
+  exists id, id; apply isomorphic_refl_by.
+Qed.
+
+Lemma isomorphic_symm_by : forall (g h : state) f f',
+  g =[f | f']= h -> h =[f' | f]= g.
 Proof.
   simplify.
-  invert H; invert H0; invert H.
-  exists x0, x.
+  invert H.
   apply Isomorphism; trivial.
   simplify; propositional.
   erewrite <- lift_compose_id by eassumption.
@@ -218,21 +232,49 @@ Proof.
   rewrite lift_compose_id; assumption.
 Qed.
 
+Lemma isomorphic_symm : forall (g h : state),
+  g == h -> h == g.
+Proof.
+  simplify.
+  invert H; invert H0.
+  exists x0, x.
+  eauto using isomorphic_symm_by.
+Qed.
+
+Lemma isomorphic_trans_by : forall (g h i : state) f f' e e' ef f'e',
+  g =[f | f']= h -> 
+  h =[e | e']= i ->
+  (forall s, ef s = e (f s)) ->
+  (forall s, f'e' s = f' (e' s)) ->
+  g =[ef | f'e']= i.
+Proof.
+  intros.
+  invert H; invert H0.
+  apply Isomorphism; try equality.
+  propositional.
+  apply H5; apply H7.
+  rewrite lift_compose.
+  erewrite lift_extensionality; eauto.
+  rewrite <- lift_compose.
+  erewrite lift_extensionality; [ .. | exact H1 ].
+  rewrite lift_compose.
+  rewrite <- lift_compose.
+  apply H7; apply H5.
+  assumption.
+Qed.
+
 Lemma isomorphic_trans : forall (g h i : state),
   g == h -> h == i -> g == i.
 Proof.
   intros.
-  invert H; invert H0; invert H; invert H1; invert H; invert H0.
+  invert H; invert H0; invert H; invert H1.
   exists (fun s => x0 (x s)), (fun s => x2 (x1 s)).
-  apply Isomorphism; try equality.
-  propositional.
-  apply H3; apply H5.
-  rewrite lift_compose.
-  assumption.
-  rewrite <- lift_compose.
-  apply H5; apply H3.
-  assumption.
+  eauto using isomorphic_trans_by.
 Qed.
+
+(* the stronger condition: states are identical except for the proofs they're states *)
+Notation "x === y" := (isomorphic_by x y id id) (at level 70, no associativity).
+
 
 Lemma common_decomposition : forall {L} (A B C D : list L),
   A ++ B = C ++ D ->
