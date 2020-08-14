@@ -179,15 +179,6 @@ Proof.
   all: unfold lift_traversal_seq; repeat rewrite map_app; eauto.
 Qed.
 
-Lemma lift_extensionality : forall {L L' : Set} (f f' : L -> L'),
-  (forall x, f x = f' x) ->
-  forall X, lift_traversal_seq f X = lift_traversal_seq f' X.
-Proof.
-  induct X; eauto.
-  destruct a; simplify.
-  f_equal; equality.
-Qed.
-
 Record isomorphism (g g' : state) := Isomorphism {
   f_iso : g -> g';
   f'_iso : g' -> g;
