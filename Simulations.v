@@ -1169,24 +1169,31 @@ Hint Constructors simulates : core.
 
 Notation "c ~~> g" := (simulates c g) (at level 70, no associativity).
 
-Record strict_simulation class (g : state) := StrictSimulation {
-  sim_L : Set;
+Record simple_simulation class (g : state) := SimpleSimulation {
+  sim_locs : Set;
   sim_gs : list state;
-  sim_q : _ ->> sim_L;
-  sim_i : g >-> sim_L;
-  sim_H : Forall class sim_gs;
-  sim_sim : ((+)) sim_gs /~ sim_q |_ sim_i == g
+  sim_q : ((+)) sim_gs ->> sim_locs;
+  sim_i : g >-> sim_locs;
+  sim_H_class : Forall class sim_gs;
+  sim_H_works : ((+)) sim_gs /~ sim_q |_ sim_i == g;
+  sim_id_l : f_iso sim_H_works = id;
+  sim_id_r : f'_iso sim_H_works = id;
 }.
 
+Lemma simple_sufficient : forall class g (sim : simple_simulation class g),
+  simulates class g.
+Admitted.
+
 Lemma simulates_order : forall (class : state -> Prop) (g : state),
-  class ~~> g -> strict_simulation class g.
+  class ~~> g ->  simple_simulation class g.
 Proof.
   intros.
   induct X;
   repeat match goal with
-    | [ H : strict_simulation _ _ |- _ ] => invert H
+    | [ H : simple_simulation _ _ |- _ ] => invert H
   end.
-  - apply (StrictSimulation _ _ _ [g] sum_0_r_surj (id_inj _)).
+  - eapply (SimpleSimulation _ _ _ [g] sum_0_r_surj (id_inj _)); eauto.
+    Unshelve.
     eauto.
     simplify.
     apply isomorphic_trans with (h := (g (+) empty_state) /~ sum_0_r_surj).
