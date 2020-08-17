@@ -1176,8 +1176,8 @@ Record simple_simulation class (g : state) := SimpleSimulation {
   sim_i : g >-> sim_locs;
   sim_H_class : Forall class sim_gs;
   sim_H_works : ((+)) sim_gs /~ sim_q |_ sim_i == g;
-  sim_id_l : f_iso sim_H_works = id;
-  sim_id_r : f'_iso sim_H_works = id;
+  sim_id_l : forall x, f_iso sim_H_works x = x;
+  sim_id_r : forall x, f'_iso sim_H_works x = x;
 }.
 
 Lemma simple_sufficient : forall class g (sim : simple_simulation class g),
@@ -1194,42 +1194,49 @@ Proof.
   end.
   - eapply (SimpleSimulation _ _ _ [g] sum_0_r_surj (id_inj _)); eauto.
     Unshelve.
-    eauto.
-    simplify.
-    apply isomorphic_trans with (h := (g (+) empty_state) /~ sum_0_r_surj).
-    apply substate_identity with (g := (g (+) empty_state) /~ sum_0_r_surj).
-    apply isomorphic_trans with (h := g /~ id_surj _).
-    apply quotient_isomorphic with (iso := tensor_product_id_r g); equality.
+    3: simplify;
+    apply isomorphic_trans with (h := (g (+) empty_state) /~ sum_0_r_surj);
+    [apply substate_identity with (g := (g (+) empty_state) /~ sum_0_r_surj) | ..];
+    apply isomorphic_trans with (h := g /~ id_surj _);
+    [apply quotient_isomorphic with (iso := tensor_product_id_r g); equality | ..];
     apply quotient_identity.
+    1-2: eauto.
   - pose proof (tensor_product_app sim_gs1 sim_gs0).
-    apply (StrictSimulation _ (g (+) g') _ (sim_gs1 ++ sim_gs0) (sim_q1 [+] sim_q0 >>->> isomorphic_surj _ _ H) (sim_i1 <+> sim_i0)).
+    eapply (SimpleSimulation _ (g (+) g') _ (sim_gs1 ++ sim_gs0) (sim_q1 [+] sim_q0 >>->> isomorphic_surj _ _ H) (sim_i1 <+> sim_i0)).
     apply Forall_app; assumption.
-    eapply isomorphic_trans with (h := ((+)) (sim_gs1 ++ sim_gs0) 
+    Unshelve.
+    3: eapply isomorphic_trans with (h := ((+)) (sim_gs1 ++ sim_gs0) 
       /~ isomorphic_surj (((+)) (sim_gs1 ++ sim_gs0)) (((+)) sim_gs1 (+) ((+)) sim_gs0) H
       /~ (sim_q1 [+] sim_q0)
       |_ (sim_i1 <+> sim_i0)).
-    apply isomorphic_symm.
+    3: apply isomorphic_symm;
     apply substate_isomorphic with (iso := quotient_quotient _ _ _); eauto.
-    apply isomorphic_trans with (h := (((+)) sim_gs1 (+) ((+)) sim_gs0) 
+    3: apply isomorphic_trans with (h := (((+)) sim_gs1 (+) ((+)) sim_gs0) 
       /~ (sim_q1 [+] sim_q0)
       |_ (sim_i1 <+> sim_i0)).
 
-    + eapply substate_isomorphic.
+    3:eapply substate_isomorphic.
       Unshelve.
-      5: eapply quotient_isomorphic.
+      8: eapply quotient_isomorphic.
       Unshelve.
-      7: apply isomorphic_trans with (h := (((+)) sim_gs1 (+) ((+)) sim_gs0) /~ id_surj _).
-      8: apply quotient_identity.
-      7: apply quotient_isomorphic with (iso := H); eauto using (H_iso_r H).
+      10: apply isomorphic_trans with (h := (((+)) sim_gs1 (+) ((+)) sim_gs0) /~ id_surj _).
+      11: apply quotient_identity.
+      10: apply quotient_isomorphic with (iso := H); eauto using (H_iso_r H).
       all: eauto.
-    + apply isomorphic_trans with (h := ((((+)) sim_gs1 /~ sim_q1) (+) (((+)) sim_gs0 /~ sim_q0))
+    3:apply isomorphic_trans with (h := ((((+)) sim_gs1 /~ sim_q1) (+) (((+)) sim_gs0 /~ sim_q0))
       |_ (sim_i1 <+> sim_i0)).
-      apply isomorphic_symm.
-      apply substate_isomorphic with (iso := tensor_product_quotient _ _ _ _); eauto.
-      eapply isomorphic_trans.
-      apply isomorphic_symm.
-      apply tensor_product_substate.
-      apply tensor_product_isomorphic; eauto.
+      3:apply isomorphic_symm.
+      3:apply substate_isomorphic with (iso := tensor_product_quotient _ _ _ _); eauto.
+      3:eapply isomorphic_trans.
+      3:apply isomorphic_symm.
+      3:apply tensor_product_substate.
+      3:apply tensor_product_isomorphic; eauto.
+    intro.
+    cases x.
+    simpl in sim_id_r0.
+    simpl.
+    simplify.
+    all: simplify.
   - (* requires quotient_substate *)
     admit.
   - apply (StrictSimulation _ (g |_ f) _ sim_gs0 sim_q0 (sim_i0 >->-> f)); eauto.

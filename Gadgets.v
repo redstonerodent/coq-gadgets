@@ -184,7 +184,7 @@ Record isomorphism (g g' : state) := Isomorphism {
   f'_iso : g' -> g;
   H_iso_l : forall l : g, f'_iso (f_iso l) = l;
   H_iso_r : forall r : g', f_iso (f'_iso r) = r;
-  H_iso_iff : forall (X : traversal_seq g), legal g' (lift_traversal_seq f_iso X) <-> legal g X
+  H_iso_iff : forall (X : traversal_seq g), g' (lift_traversal_seq f_iso X) <-> g X
 }.
 
 (*Definition isomorphic (g g' : state) : Prop := exists x : isomorphism g g', True.*)
