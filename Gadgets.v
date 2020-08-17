@@ -47,8 +47,7 @@ Definition non_empty {L} (T : traversal_seq L -> Prop) : Prop :=
 Hint Constructors replace : core.
 Hint Unfold prefix_closed transitive self_loops non_empty : core.
 
-Record state : Type := State {
-  locs :> Set;
+Record state (locs : Set) : Type := State {
   legal :> traversal_seq locs -> Prop;
   Hpr : prefix_closed legal;
   Htr : transitive legal;
@@ -96,7 +95,7 @@ Proof.
   tauto.
 Qed.
 
-Definition traverse (g : state) (X : traversal_seq g) (p : g X) :=
+Definition traverse {L : Set} (g : state L) (X : traversal_seq L) (p : g X) :=
   State (step_pr X (Hpr g)) (step_tr X (Htr g)) (step_sl X (Hsl g)) (proj1 (step_ne g X) p).
 
 (* lift functions from locations to traversal sequences *)
@@ -179,12 +178,12 @@ Proof.
   all: unfold lift_traversal_seq; repeat rewrite map_app; eauto.
 Qed.
 
-Record isomorphism (g g' : state) := Isomorphism {
-  f_iso : g -> g';
-  f'_iso : g' -> g;
-  H_iso_l : forall l : g, f'_iso (f_iso l) = l;
-  H_iso_r : forall r : g', f_iso (f'_iso r) = r;
-  H_iso_iff : forall (X : traversal_seq g), g' (lift_traversal_seq f_iso X) <-> g X
+Record isomorphism {L L' : Set} (g : state L) (g' : state L') := Isomorphism {
+  f_iso : L -> L';
+  f'_iso : L' -> L;
+  H_iso_l : forall l : L, f'_iso (f_iso l) = l;
+  H_iso_r : forall r : L', f_iso (f'_iso r) = r;
+  H_iso_iff : forall (X : traversal_seq L), g' (lift_traversal_seq f_iso X) <-> g X
 }.
 
 (*Definition isomorphic (g g' : state) : Prop := exists x : isomorphism g g', True.*)
@@ -192,14 +191,14 @@ Record isomorphism (g g' : state) := Isomorphism {
 Notation "x == y" := (isomorphism x y) (at level 70, no associativity).
 
 (* this is an equivalence relation *)
-Definition isomorphic_refl : forall g : state, g == g.
+Definition isomorphic_refl {L : Set} : forall (g : state L), g == g.
 Proof.
   intro.
   apply Isomorphism with (f_iso := id)  (f'_iso := id); try equality.
   simplify; propositional.
 Defined.
 
-Definition isomorphic_symm : forall (g h : state),
+Definition isomorphic_symm {L M : Set} : forall (g : state L) (h : state M),
   g == h -> h == g.
 Proof.
   intros.
@@ -210,7 +209,7 @@ Proof.
   rewrite lift_compose_id; propositional.
 Defined.
 
-Definition isomorphic_trans : forall (g h i : state),
+Definition isomorphic_trans {L M N : Set} : forall (g : state L) (h : state M) (i : state N),
   g == h -> h == i -> g == i.
 Proof.
   intros.
@@ -560,7 +559,7 @@ Proof.
 Qed.
 
 (* indiscrete (i.e. maximally-connected) gadget with locations S *)
-Definition indiscrete_on (S : Set) : state.
+Definition indiscrete_on (S : Set) : state S.
 Proof.
   eapply State with (locs := S) (legal := fun _ => True); easy.
 Defined.
@@ -575,32 +574,28 @@ Definition indiscrete_refl : forall (S : Set) X,
 Proof.
   intros.
   simplify.
-  apply Isomorphism with
-    (f_iso := fun x : indiscrete_on S => x : traverse (indiscrete_on S) X (indiscrete_legal X))
-    (f'_iso := fun x : traverse (indiscrete_on S) X (indiscrete_legal X) => x : indiscrete_on S);
+  apply Isomorphism with (f_iso := id) (f'_iso := id);
   equality.
 Defined.
 
-Definition minimal_gadget_with {L : Set} (T : traversal_seq L -> Prop) : state.
+Definition minimal_gadget_with {L : Set} (T : traversal_seq L -> Prop) : state L.
 Proof.
   apply State with (legal := prefix_closed_closure (self_loop_closure (transitive_closure (fun x => T x \/ x = []))));
   unfold non_empty; eauto.
 Defined.
 
 (* discrete (i.e. minimally-connected) gadget with locations S *)
-Definition discrete_on (S : Set) : state := minimal_gadget_with (fun x : traversal_seq S => False).
+Definition discrete_on (S : Set) : state S := minimal_gadget_with (fun x : traversal_seq S => False).
 
 Definition discrete_refl : forall (S : Set) X,
   indiscrete_on S == traverse (indiscrete_on S) X (indiscrete_legal X).
 Proof.
   intros.
-  apply Isomorphism with
-    (f_iso := fun x : indiscrete_on S => x : traverse (indiscrete_on S) X (indiscrete_legal X))
-    (f'_iso := fun x : traverse (indiscrete_on S) X (indiscrete_legal X) => x : indiscrete_on S);
+  apply Isomorphism with (f_iso := id) (f'_iso := id);
   equality.
 Defined.
 
-Definition unique_1_loc_state : forall (g g' : state) (x : g) (y : g'),
+Definition unique_1_loc_state {L L' : Set} : forall (g : state L) (g' : state L') (x : L) (y : L'),
   (forall x', x' = x) ->
   (forall y', y' = y) ->
   g == g'.
@@ -618,5 +613,5 @@ Proof.
   
   eapply Hsl; simplify; eauto.
   rewrite (cons_app_1 _ (lift_traversal_seq _ X)).
-  replace (lift_traversal_seq (fun _ : g => y) X) with ([] ++ (lift_traversal_seq (fun _ : g => y) X)) by equality; eauto.
+  replace (lift_traversal_seq (fun _ : L => y) X) with ([] ++ (lift_traversal_seq (fun _ : L => y) X)) by equality; eauto.
 Defined.
