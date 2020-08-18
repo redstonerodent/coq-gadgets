@@ -1137,7 +1137,11 @@ Inductive simulates (class : locState -> Prop) : locState -> Type :=
       simulates class (LocState (g /~ f))
   | SimulatesSubstate : forall {L : Set} (g : locState) (f : L >-> locs g),
       simulates class g ->
-      simulates class (LocState (g |_ f)).
+      simulates class (LocState (g |_ f))
+  | SimulatesIdentical : forall {L : Set} (g g' : state L),
+      simulates class (LocState g) ->
+      g === g' ->
+      simulates class (LocState g').
 
 Hint Constructors simulates : core.
 
@@ -1171,7 +1175,11 @@ Proof.
   repeat match goal with
   | [ x : simple_simulation _ _ |- _ ] => destruct x
   end.
-  - eapply (SimpleSimulation _ _ _ _ [LocState g] sum_0_r_surj (id_inj _)); eauto.
+  - apply SimpleSimulation with
+      (sim_gs := [LocState g])
+      (sim_q := sum_0_r_surj)
+      (sim_i := id_inj _);
+    eauto.
     simplify.
     apply identical_trans with (h := (g (+) empty_state) /~ sum_0_r_surj).
     apply substate_identity.
@@ -1180,7 +1188,6 @@ Proof.
     apply quotient_identity.
   - pose proof (tensor_product_app sim_gs1 sim_gs0).
     eapply SimpleSimulation with 
-      (sim_locs := sum sim_locs1 sim_locs0)
       (sim_gs := sim_gs1 ++ sim_gs0)
       (sim_q := sim_q1 [+] sim_q0 >>->> isomorphic_surj _ _ H)
       (sim_i := sim_i1 <+> sim_i0);
@@ -1214,15 +1221,43 @@ Proof.
     apply tensor_product_substate.
     eauto.
     apply tensor_product_identical; eauto.
-  - (* requires quotient_substate *)
+  - (*apply SimpleSimulation with
+      (sim_gs := sim_gs0)
+      (sim_q := )*)
+    (* requires quotient_substate *)
     admit.
-  - apply (StrictSimulation _ (g |_ f) _ sim_gs0 sim_q0 (sim_i0 >->-> f)); eauto.
-    eapply isomorphic_trans.
-    apply isomorphic_symm.
+  - apply SimpleSimulation with
+      (sim_gs := sim_gs0)
+      (sim_q := sim_q0)
+      (sim_i := sim_i0 >->-> f);
+    eauto.
+    eapply identical_trans.
+    apply identical_symm.
     apply substate_substate.
-    apply substate_isomorphic with (iso := sim_sim0); eauto.
-    .
+    apply substate_isomorphic with (iso := identical_isomorphic sim_H_works0); eauto.
+  - apply SimpleSimulation with
+      (sim_gs := sim_gs0)
+      (sim_q := sim_q0)
+      (sim_i := sim_i0);
+    eauto using identical_trans.
 Admitted.
+
+Lemma simulates_isomorphic : forall c (g g' : locState),
+  g == g' ->
+  simulates c g ->
+  simulates c g'.
+Proof.
+  intros.
+  destruct g, g'.
+  eapply SimulatesIdentical.
+  eapply SimulatesQuotient with (f := isomorphic_surj _ _ H).
+  assumption.
+  simplify.
+  eapply identical_trans.
+  2: apply quotient_identity.
+  apply quotient_isomorphic with (iso := H);
+  eauto using (H_iso_r H).
+Qed.
 
 Definition inj_0 (S : Set) : Fin.t 0 >-> S.
 Proof.
@@ -1231,28 +1266,26 @@ Proof.
   invert x.
 Defined.
 
-Lemma all_simulate_empty : forall class,
-  (exists g, class g) ->
-  class ~~> indiscrete_on (Fin.t 0).
+Definition all_simulate_empty : forall (class : locState -> Prop) g,
+  class g ->
+  class ~~> LocState (indiscrete_on (Fin.t 0)).
 Proof.
-  invert 1.
-  eapply Simulatesisomorphic.
-  apply SimulatesSubstate with (f := inj_0 x).
+  intros.
+  eapply SimulatesIdentical.
+  apply SimulatesSubstate with (f := inj_0 _).
   apply SimulatesSelf; eassumption.
-  exists (fun x => x), (fun x => x); constructor; simplify;
-  [invert l | invert l' | ..].
-  propositional.
-  cases X.
+  unfold identical; propositional; simplify; trivial.
   constructor.
-  simplify.
-  apply (Hne x).
-  destruct t; invert entrance.
-Qed.
+  cases X; simplify; eauto.
+  cases t.
+  invert entrance.
+Defined.
 
-Lemma simulates_trans : forall (c c' : state -> Prop) g,
+Definition simulates_trans : forall (c c' : locState -> Prop) g,
   (forall h, c' h -> c ~~> h) ->
   c' ~~> g ->
   c ~~> g.
 Proof.
-  induct 2; eauto.
-Qed.
+  intros.
+  induct X0; eauto.
+Defined.
