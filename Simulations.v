@@ -851,15 +851,9 @@ Proof.
 Defined.
 
 Lemma quotient_quotient : forall {L M N : Set} (g : state L) (f : L ->> M) (f' : M ->> N),
-  g /~ f /~ f' == g /~ (f' >>->> f).
+  g /~ f /~ f' === g /~ (f' >>->> f).
 Proof.
-  intros.
-  eapply Isomorphism.
-  Unshelve.
-  4,5: exact id.
-  1,2: equality.
-  propositional;
-  simplify.
+  unfold identical; propositional; simplify.
   eapply tr_closure_monotonic; [ intros | eassumption ].
   invert H0.
   rewrite <- lift_compose.
@@ -881,13 +875,9 @@ Proof.
 Defined.
 
 Lemma quotient_identity {L} : forall (g : state L),
-  g /~ (id_surj L) == g.
+  g /~ (id_surj L) === g.
 Proof.
-  intro.
-  eapply Isomorphism.
-  Unshelve.
-  4,5: exact id.
-  1,2: equality.
+  unfold identical; intros.
   propositional; simplify.
   rewrite <- lift_id.
   eauto.
@@ -899,14 +889,9 @@ Proof.
 Defined.
 
 Lemma substate_substate : forall {L M N : Set} (g : state N) (f : M >-> N) (f' : L >-> M),
-  g |_ f |_ f' == g |_ (f >->-> f').
+  g |_ f |_ f' === g |_ (f >->-> f').
 Proof.
-  intros.
-  eapply Isomorphism.
-  Unshelve.
-  4,5: exact id.
-  1,2: equality.
-
+  unfold identical; intros.
   propositional;
   simplify;
   invert H; try invert H0;
@@ -915,14 +900,9 @@ Proof.
 Defined.
 
 Lemma substate_identity {L} : forall (g : state L),
-  g |_ (id_inj L) == g.
+  g |_ (id_inj L) === g.
 Proof.
-  intro.
-  eapply Isomorphism.
-  Unshelve.
-  4,5: exact id.
-  1,2: equality.
-  
+  unfold identical; intros.
   propositional;
   [ constructor | invert H ];
   simplify;
@@ -930,25 +910,17 @@ Proof.
 Defined.
 
 Lemma tensor_product_quotient {L L' M M' : Set} : forall (g : state L) (g' : state L') (f : L ->> M) (f' : L' ->> M'),
-  g /~ f (+) g' /~ f' == (g (+) g') /~ (f [+] f').
+  g /~ f (+) g' /~ f' === (g (+) g') /~ (f [+] f').
 Proof.
-  intros.
-  eapply Isomorphism.
-  Unshelve.
-  4,5: exact id.
-  1,2: equality.
+  unfold identical; intros.
   simplify.
   apply interleave_trcl_image.
 Defined.
 
 Lemma tensor_product_substate  {L L' M M' : Set} : forall (g : state M) (g' : state M') (f : L >-> M) (f' : L' >-> M'),
-  g |_ f (+) g' |_ f' == (g (+) g') |_ (f <+> f').
+  g |_ f (+) g' |_ f' === (g (+) g') |_ (f <+> f').
 Proof.
-  intros.
-  eapply Isomorphism.
-  Unshelve.
-  4,5: exact id.
-  1,2: equality.
+  unfold identical; intros.
   simplify.
   apply interleave_preimage.
 Defined.
@@ -1000,19 +972,27 @@ Proof.
   eapply interleaving_lift; eauto.
 Defined.
 
+Lemma tensor_product_identical {L M} : forall (g g' : state L) (h h' : state M),
+  g === g' ->
+  h === h' ->
+  g (+) h === g' (+) h'.
+Proof.
+  unfold identical; propositional; simplify;
+  invert H1;
+  apply H in H2;
+  apply H0 in H3;
+  eauto.
+Qed. 
+
 Lemma quotient_isomorphic {L L' M : Set} : forall (g : state L) (g' : state L') (q : L ->> M) (q' : L' ->> M),
   (* g == g', and ... *)
   forall (iso : g == g'),
   (* ... the isomorphism sends q to q' *)
   (forall (l : L), q l = q' (f_iso iso l)) ->
   (forall (l' : L'), q' l' = q (f'_iso iso l')) ->
-  g /~ q == g' /~ q'.
+  g /~ q === g' /~ q'.
 Proof.
-  intros.
-  eapply Isomorphism.
-  Unshelve.
-  4,5: exact id.
-  1,2: equality.
+  unfold identical; intros.
   propositional;
   simplify.
   eapply tr_closure_monotonic; [ .. | eassumption ].
@@ -1032,7 +1012,7 @@ Proof.
   constructor.
   apply (H_iso_iff iso).
   assumption.
-Defined.
+Qed.
 
 Lemma substate_isomorphic {L M M' : Set} : forall (g : state M) (g' : state M') (i : L >-> M) (i' : L >-> M'),
   (* g == g', and ... *)
@@ -1040,13 +1020,9 @@ Lemma substate_isomorphic {L M M' : Set} : forall (g : state M) (g' : state M') 
   (* ... the isomorphism sends i to i' *)
   (forall (l : L), i l = (f'_iso iso) (i' l)) ->
   (forall (l : L), i' l = (f_iso iso) (i l)) ->
-  g |_ i == g' |_ i'.
+  g |_ i === g' |_ i'.
 Proof.
-  intros.
-  eapply Isomorphism.
-  Unshelve.
-  4,5: exact id.
-  1,2: equality.
+  unfold identical; intros.
   propositional; simplify;
   invert H1;
   constructor.
@@ -1057,7 +1033,7 @@ Proof.
   erewrite lift_eq by apply H0.
   rewrite <- lift_compose.
   apply (H_iso_iff iso); assumption.
-Defined.
+Qed.
 
 Definition isomorphic_surj {L M} (g : state L) (h : state M) : g == h -> (L ->> M).
 Proof.
@@ -1148,6 +1124,8 @@ Proof.
   apply IHxs; assumption.
 Qed.
 
+Hint Resolve Forall_app : core.
+
 Inductive simulates (class : locState -> Prop) : locState -> Type :=
   | SimulatesSelf : forall g : locState, class g -> simulates class g
   | SimulatesTensorProduct : forall g g',
@@ -1159,84 +1137,83 @@ Inductive simulates (class : locState -> Prop) : locState -> Type :=
       simulates class (LocState (g /~ f))
   | SimulatesSubstate : forall {L : Set} (g : locState) (f : L >-> locs g),
       simulates class g ->
-      simulates class (LocState (g |_ f))
-  | Simulatesisomorphic : forall (g g' : locState),
-      simulates class g ->
-      g == g' ->
-      simulates class g'.
+      simulates class (LocState (g |_ f)).
 
 Hint Constructors simulates : core.
 
 Notation "c ~~> g" := (simulates c g) (at level 70, no associativity).
 
-Record simple_simulation class (g : state) := SimpleSimulation {
+Record simple_simulation class {L : Set} (g : state L) := SimpleSimulation {
   sim_locs : Set;
-  sim_gs : list state;
-  sim_q : ((+)) sim_gs ->> sim_locs;
-  sim_i : g >-> sim_locs;
+  sim_gs : list locState;
+  sim_q : locs (((+)) sim_gs) ->> sim_locs;
+  sim_i : L >-> sim_locs;
   sim_H_class : Forall class sim_gs;
-  sim_H_works : ((+)) sim_gs /~ sim_q |_ sim_i == g;
-  sim_id_l : forall x, f_iso sim_H_works x = x;
-  sim_id_r : forall x, f'_iso sim_H_works x = x;
+  sim_H_works : ((+)) sim_gs /~ sim_q |_ sim_i === g;
 }.
 
-Lemma simple_sufficient : forall class g (sim : simple_simulation class g),
-  simulates class g.
+Lemma simple_sufficient {L : Set} : forall class (g : state L) (sim : simple_simulation class g),
+  simulates class (LocState g).
 Admitted.
 
-Lemma simulates_order : forall (class : state -> Prop) (g : state),
-  class ~~> g ->  simple_simulation class g.
+Lemma simulates_order {L : Set} : forall (class : locState -> Prop) (g : state L),
+  class ~~> LocState g ->  simple_simulation class g.
 Proof.
   intros.
   induct X;
   repeat match goal with
-    | [ H : simple_simulation _ _ |- _ ] => invert H
+  | [ A : class ~~> ?g, B : context[?g=_] |- _ ] => specialize (B (locs g) g)
+  end;
+  repeat match goal with
+  | [ x : locState |- _ ] => destruct x as [? x]
+  end;
+  simplify; propositional;
+  repeat match goal with
+  | [ x : simple_simulation _ _ |- _ ] => destruct x
   end.
-  - eapply (SimpleSimulation _ _ _ [g] sum_0_r_surj (id_inj _)); eauto.
-    Unshelve.
-    3: simplify;
-    apply isomorphic_trans with (h := (g (+) empty_state) /~ sum_0_r_surj);
-    [apply substate_identity with (g := (g (+) empty_state) /~ sum_0_r_surj) | ..];
-    apply isomorphic_trans with (h := g /~ id_surj _);
-    [apply quotient_isomorphic with (iso := tensor_product_id_r g); equality | ..];
+  - eapply (SimpleSimulation _ _ _ _ [LocState g] sum_0_r_surj (id_inj _)); eauto.
+    simplify.
+    apply identical_trans with (h := (g (+) empty_state) /~ sum_0_r_surj).
+    apply substate_identity.
+    apply identical_trans with (h := g /~ id_surj _).
+    apply quotient_isomorphic with (iso := tensor_product_id_r _); eauto.
     apply quotient_identity.
-    1-2: eauto.
   - pose proof (tensor_product_app sim_gs1 sim_gs0).
-    eapply (SimpleSimulation _ (g (+) g') _ (sim_gs1 ++ sim_gs0) (sim_q1 [+] sim_q0 >>->> isomorphic_surj _ _ H) (sim_i1 <+> sim_i0)).
-    apply Forall_app; assumption.
-    Unshelve.
-    3: eapply isomorphic_trans with (h := ((+)) (sim_gs1 ++ sim_gs0) 
+    eapply SimpleSimulation with 
+      (sim_locs := sum sim_locs1 sim_locs0)
+      (sim_gs := sim_gs1 ++ sim_gs0)
+      (sim_q := sim_q1 [+] sim_q0 >>->> isomorphic_surj _ _ H)
+      (sim_i := sim_i1 <+> sim_i0);
+    eauto.
+    apply identical_trans with (h := ((+)) (sim_gs1 ++ sim_gs0) 
       /~ isomorphic_surj (((+)) (sim_gs1 ++ sim_gs0)) (((+)) sim_gs1 (+) ((+)) sim_gs0) H
       /~ (sim_q1 [+] sim_q0)
       |_ (sim_i1 <+> sim_i0)).
-    3: apply isomorphic_symm;
-    apply substate_isomorphic with (iso := quotient_quotient _ _ _); eauto.
-    3: apply isomorphic_trans with (h := (((+)) sim_gs1 (+) ((+)) sim_gs0) 
+    apply identical_symm.
+    apply substate_isomorphic with (iso := identical_isomorphic(quotient_quotient _ _ _)); eauto.
+    apply identical_trans with (h := (((+)) sim_gs1 (+) ((+)) sim_gs0) 
       /~ (sim_q1 [+] sim_q0)
       |_ (sim_i1 <+> sim_i0)).
-
-    3:eapply substate_isomorphic.
-      Unshelve.
-      8: eapply quotient_isomorphic.
-      Unshelve.
-      10: apply isomorphic_trans with (h := (((+)) sim_gs1 (+) ((+)) sim_gs0) /~ id_surj _).
-      11: apply quotient_identity.
-      10: apply quotient_isomorphic with (iso := H); eauto using (H_iso_r H).
-      all: eauto.
-    3:apply isomorphic_trans with (h := ((((+)) sim_gs1 /~ sim_q1) (+) (((+)) sim_gs0 /~ sim_q0))
+    eapply substate_isomorphic.
+    Unshelve.
+    4: eapply identical_isomorphic, quotient_isomorphic.
+    1-2: equality.
+    Unshelve.
+    4: apply isomorphic_trans with (h := (((+)) sim_gs1 (+) ((+)) sim_gs0) /~ id_surj _).
+    5: apply identical_isomorphic, quotient_identity.
+    4: apply identical_isomorphic, quotient_isomorphic with (iso := H); eauto using (H_iso_r H).
+    2-3: equality.
+    
+    apply identical_trans with (h := ((((+)) sim_gs1 /~ sim_q1) (+) (((+)) sim_gs0 /~ sim_q0))
       |_ (sim_i1 <+> sim_i0)).
-      3:apply isomorphic_symm.
-      3:apply substate_isomorphic with (iso := tensor_product_quotient _ _ _ _); eauto.
-      3:eapply isomorphic_trans.
-      3:apply isomorphic_symm.
-      3:apply tensor_product_substate.
-      3:apply tensor_product_isomorphic; eauto.
-    intro.
-    cases x.
-    simpl in sim_id_r0.
-    simpl.
-    simplify.
-    all: simplify.
+      
+    apply identical_symm.
+    apply substate_isomorphic with (iso := identical_isomorphic (tensor_product_quotient _ _ _ _)); eauto.
+    eapply identical_trans.
+    apply identical_symm.
+    apply tensor_product_substate.
+    eauto.
+    apply tensor_product_identical; eauto.
   - (* requires quotient_substate *)
     admit.
   - apply (StrictSimulation _ (g |_ f) _ sim_gs0 sim_q0 (sim_i0 >->-> f)); eauto.
@@ -1246,8 +1223,6 @@ Proof.
     apply substate_isomorphic with (iso := sim_sim0); eauto.
     .
 Admitted.
-
-tensor_product_multi x0 + tensor_product_multi x4 ->> tensor_product_multi (x0 ++ x4)
 
 Definition inj_0 (S : Set) : Fin.t 0 >-> S.
 Proof.

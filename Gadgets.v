@@ -196,14 +196,16 @@ Definition identical {L : Set} (g g' : state L) := forall (X : traversal_seq L),
 Notation "x == y" := (isomorphism x y) (at level 70, no associativity).
 Notation "x === y" := (identical x y) (at level 70, no associativity).
 
-Lemma identical_isomorphism {L : Set} : forall (g g' : state L),
+Hint Unfold identical : core.
+
+Definition identical_isomorphic {L : Set} : forall (g g' : state L),
   g === g' -> g == g'.
 Proof.
   intros.
   apply Isomorphism with (f_iso := id) (f'_iso := id); try equality.
   intro. 
   rewrite lift_id; eauto.
-Qed.
+Defined.
 
 (* this is an equivalence relation *)
 Definition isomorphic_refl {L : Set} : forall (g : state L), g == g.
@@ -236,6 +238,26 @@ Proof.
   rewrite H_iso_iff1, H_iso_iff0.
   propositional.
 Defined.
+
+Lemma identical_refl {L : Set} : forall (g : state L), g === g.
+Proof.
+  unfold identical; propositional. 
+Qed.
+
+Lemma identical_symm {L : Set} : forall (g  h : state L),
+  g === h -> h === g.
+Proof.
+  unfold identical; propositional;
+  apply H; assumption.
+Qed.
+
+Lemma identical_trans {L : Set} : forall (g h i : state L),
+  g === h -> h === i -> g === i.
+Proof.
+  unfold identical; propositional. 
+  apply H; apply H0; assumption.
+  apply H0; apply H; assumption.
+Qed.
 
 Lemma common_decomposition : forall {L} (A B C D : list L),
   A ++ B = C ++ D ->
