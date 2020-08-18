@@ -1060,45 +1060,6 @@ end.
 
 Notation "((+)) g" := (tensor_product_multi g) (at level 30, no associativity).
 
-(*
-Fixpoint multi_assoc_l {gs hs : list state} : ((+)) (gs ++ hs) -> ((+)) gs (+) ((+)) hs :=
-  match gs with
-  | nil => inr
-  | g :: gs' => fun x => match x with
-    | inl a => inl (inl a)
-    | inr a => match (multi_assoc_l a) with
-      | inl b => inl (inr b)
-      | inr b => inr b
-      end
-    end
-  end.
-
-Fixpoint multi_assoc_r {gs hs : list state} : ((+)) gs (+) ((+)) hs -> ((+)) (gs ++ hs).
-  match gs with
-  | g :: gs' => fun x => match x with
-    | inl a => match a with
-      | inl b => inl b
-      | inr b => inr (multi_assoc_r b)
-      end
-    | inr a => inr (multi_assoc_r a)
-    end
-  end.
-
-
-Proof.
-  induct gs; intro.
-  exact (sum_0_l H).
-  cases H.
-  cases l.
-  exact (inl l).
-  eapply inl in l.
-  apply multi_assoc_r in l.
-  exact (inr l).
-  eapply inr in l.
-  apply multi_assoc_r in l.
-  exact (inr l).
-Defined.*)
-
 Lemma tensor_product_app : forall gs gs',
   ((+)) (gs ++ gs') == ((+)) gs (+) ((+)) gs'.
 Proof.
