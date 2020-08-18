@@ -1087,7 +1087,7 @@ Qed.
 
 Hint Resolve Forall_app : core.
 
-Inductive simulates (class : locState -> Prop) : locState -> Type :=
+Inductive simulates (class : locState -> Prop) : locState -> Prop :=
   | SimulatesTrivial : simulates class (LocState empty_state)
   | SimulatesSelf : forall g : locState, class g -> simulates class g
   | SimulatesTensorProduct : forall g g',
@@ -1145,10 +1145,10 @@ Proof.
 Qed.
 
 Lemma simulates_order {L : Set} : forall (class : locState -> Prop) (g : state L),
-  class ~~> LocState g ->  simple_simulation class g.
+  class ~~> LocState g ->  exists (_ : simple_simulation class g), True.
 Proof.
   intros.
-  induct X;
+  induct H;
   repeat match goal with
   | [ A : class ~~> ?g, B : context[?g=_] |- _ ] => specialize (B (locs g) g)
   end;
@@ -1157,8 +1157,13 @@ Proof.
   end;
   simplify; propositional;
   repeat match goal with
+  | [ A : exists _, True |- _ ] => invert A
+  end;
+  repeat match goal with
   | [ x : simple_simulation _ _ |- _ ] => destruct x
-  end.
+  end;
+  eexists; trivial.
+  admit.
   - apply SimpleSimulation with
       (sim_gs := [LocState g])
       (sim_q := sum_0_r_surj)
@@ -1170,33 +1175,33 @@ Proof.
     apply identical_trans with (h := g /~ id_surj _).
     apply quotient_isomorphic with (iso := tensor_product_id_r _); eauto.
     apply quotient_identity.
-  - pose proof (tensor_product_app sim_gs1 sim_gs0).
-    eapply SimpleSimulation with 
-      (sim_gs := sim_gs1 ++ sim_gs0)
-      (sim_q := sim_q1 [+] sim_q0 >>->> isomorphic_surj _ _ H)
-      (sim_i := sim_i1 <+> sim_i0);
+  - pose proof (tensor_product_app sim_gs0 sim_gs1).
+    apply SimpleSimulation with 
+      (sim_gs := sim_gs0 ++ sim_gs1)
+      (sim_q := sim_q0 [+] sim_q1 >>->> isomorphic_surj _ _ H1)
+      (sim_i := sim_i0 <+> sim_i1);
     eauto.
-    apply identical_trans with (h := ((+)) (sim_gs1 ++ sim_gs0) 
-      /~ isomorphic_surj (((+)) (sim_gs1 ++ sim_gs0)) (((+)) sim_gs1 (+) ((+)) sim_gs0) H
-      /~ (sim_q1 [+] sim_q0)
-      |_ (sim_i1 <+> sim_i0)).
+    apply identical_trans with (h := ((+)) (sim_gs0 ++ sim_gs1) 
+      /~ isomorphic_surj (((+)) (sim_gs0 ++ sim_gs1)) (((+)) sim_gs0 (+) ((+)) sim_gs1) H1
+      /~ (sim_q0 [+] sim_q1)
+      |_ (sim_i0 <+> sim_i1)).
     apply identical_symm.
     apply substate_isomorphic with (iso := identical_isomorphic(quotient_quotient _ _ _)); eauto.
-    apply identical_trans with (h := (((+)) sim_gs1 (+) ((+)) sim_gs0) 
-      /~ (sim_q1 [+] sim_q0)
-      |_ (sim_i1 <+> sim_i0)).
+    apply identical_trans with (h := (((+)) sim_gs0 (+) ((+)) sim_gs1) 
+      /~ (sim_q0 [+] sim_q1)
+      |_ (sim_i0 <+> sim_i1)).
     eapply substate_isomorphic.
     Unshelve.
     4: eapply identical_isomorphic, quotient_isomorphic.
     1-2: equality.
     Unshelve.
-    4: apply isomorphic_trans with (h := (((+)) sim_gs1 (+) ((+)) sim_gs0) /~ id_surj _).
+    4: apply isomorphic_trans with (h := (((+)) sim_gs0 (+) ((+)) sim_gs1) /~ id_surj _).
     5: apply identical_isomorphic, quotient_identity.
-    4: apply identical_isomorphic, quotient_isomorphic with (iso := H); eauto using (H_iso_r H).
+    4: apply identical_isomorphic, quotient_isomorphic with (iso := H1); eauto using (H_iso_r H1).
     2-3: equality.
     
-    apply identical_trans with (h := ((((+)) sim_gs1 /~ sim_q1) (+) (((+)) sim_gs0 /~ sim_q0))
-      |_ (sim_i1 <+> sim_i0)).
+    apply identical_trans with (h := ((((+)) sim_gs0 /~ sim_q0) (+) (((+)) sim_gs1 /~ sim_q1))
+      |_ (sim_i0 <+> sim_i1)).
       
     apply identical_symm.
     apply substate_isomorphic with (iso := identical_isomorphic (tensor_product_quotient _ _ _ _)); eauto.
@@ -1265,11 +1270,11 @@ Proof.
   invert entrance.
 Defined.
 
-Definition simulates_trans : forall (c c' : locState -> Prop) g,
+Lemma simulates_trans : forall (c c' : locState -> Prop) g,
   (forall h, c' h -> c ~~> h) ->
   c' ~~> g ->
   c ~~> g.
 Proof.
   intros.
-  induct X0; eauto.
-Defined.
+  induct H0; eauto.
+Qed.
