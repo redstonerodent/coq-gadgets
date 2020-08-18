@@ -1127,6 +1127,7 @@ Qed.
 Hint Resolve Forall_app : core.
 
 Inductive simulates (class : locState -> Prop) : locState -> Type :=
+  | SimulatesTrivial : simulates class (LocState empty_state)
   | SimulatesSelf : forall g : locState, class g -> simulates class g
   | SimulatesTensorProduct : forall g g',
       simulates class g ->
@@ -1156,9 +1157,31 @@ Record simple_simulation class {L : Set} (g : state L) := SimpleSimulation {
   sim_H_works : ((+)) sim_gs /~ sim_q |_ sim_i === g;
 }.
 
-Lemma simple_sufficient {L : Set} : forall class (g : state L) (sim : simple_simulation class g),
-  simulates class (LocState g).
-Admitted.
+Definition simulates_multi : forall class gs,
+  Forall class gs -> class ~~> ((+)) gs.
+Proof.
+  induct gs; propositional.
+  apply SimulatesTrivial.
+  apply SimulatesTensorProduct.
+  apply SimulatesSelf.
+  invert H; assumption.
+  simplify.
+  apply IHgs.
+  invert H; assumption.
+Defined.
+
+Definition simple_sufficient {L : Set} : forall class (g : state L),
+  simple_simulation class g -> class ~~> (LocState g).
+Proof.
+  intros.
+  invert X.
+  eapply SimulatesIdentical.
+  2: eassumption.
+  apply (SimulatesSubstate class (LocState (((+)) sim_gs0 /~ sim_q0))).
+  apply SimulatesQuotient.
+  apply simulates_multi.
+  assumption.
+Qed.
 
 Lemma simulates_order {L : Set} : forall (class : locState -> Prop) (g : state L),
   class ~~> LocState g ->  simple_simulation class g.
