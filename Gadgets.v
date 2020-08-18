@@ -55,6 +55,11 @@ Record state (locs : Set) : Type := State {
   Hne : non_empty legal
 }.
 
+Record locState : Type := LocState {
+  locs : Set;
+  l_state :> state locs
+}.
+
 Definition step {L} (T : traversal_seq L -> Prop) (t : traversal_seq L) (X : traversal_seq L) : Prop :=
   T (t ++ X).
 
@@ -186,9 +191,19 @@ Record isomorphism {L L' : Set} (g : state L) (g' : state L') := Isomorphism {
   H_iso_iff : forall (X : traversal_seq L), g' (lift_traversal_seq f_iso X) <-> g X
 }.
 
-(*Definition isomorphic (g g' : state) : Prop := exists x : isomorphism g g', True.*)
+Definition identical {L : Set} (g g' : state L) := forall (X : traversal_seq L), g' X <-> g X.
 
 Notation "x == y" := (isomorphism x y) (at level 70, no associativity).
+Notation "x === y" := (identical x y) (at level 70, no associativity).
+
+Lemma identical_isomorphism {L : Set} : forall (g g' : state L),
+  g === g' -> g == g'.
+Proof.
+  intros.
+  apply Isomorphism with (f_iso := id) (f'_iso := id); try equality.
+  intro. 
+  rewrite lift_id; eauto.
+Qed.
 
 (* this is an equivalence relation *)
 Definition isomorphic_refl {L : Set} : forall (g : state L), g == g.

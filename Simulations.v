@@ -397,23 +397,23 @@ Hint Extern 1 =>
   | [ |- _ [] ] => apply Hne
   end : core.
 
-Definition tensor_product (g g' : state) : state.
+Definition tensor_product {L L' : Set} (g : state L) (g' : state L') : state (L+L').
 Proof.
   apply State with 
-      (locs := sum g g')
+      (locs := sum L L')
       (legal := interleave g g').
   - unfold prefix_closed.
     invert 1.
     induct H2.
     cases X; try discriminate; interleave_helper.
     (*eapply InterleaveWitness.*)
-    cases X; [cases Y | .. ]; try discriminate; invert x.
+    cases X; [cases Y | .. ]; try discriminate; invert H3.
     interleave_helper.
-    specialize (IHinterleaving g' Y0 H1 (traverse g [a] (Hpr g [a] X' H0)) X Y X'); propositional.
+    specialize (IHinterleaving (traverse g [a] (Hpr g [a] X' H0)) g' X Y); propositional.
     interleave_helper.
-    cases X; [cases Y | .. ]; try discriminate; invert x.
+    cases X; [cases Y | .. ]; try discriminate; invert H3.
     interleave_helper.
-    specialize (IHinterleaving (traverse g' [a] (Hpr g' [a] Y' H1)) Y' H1 g X Y X0); propositional.
+    specialize (IHinterleaving g (traverse g' [a] (Hpr g' [a] Y' H1)) X Y); propositional.
     interleave_helper.
   - apply interleave_transitive.
     exact (Htr g).
@@ -629,7 +629,7 @@ Proof.
       eauto.
 Qed.
 
-Definition quotient {L : Set} (g : state) (f : surjection g L) : state.
+Definition quotient {L L' : Set} (g : state L') (f : surjection L' L) : state L.
 Proof.
   intros.
   apply State with (locs := L) (legal := transitive_closure (induced_image f g)).
@@ -724,7 +724,7 @@ Proof.
     eapply IHX with (T' := (step T' [Traversal (f' entrance0) (f' exit0)])); eauto.
 Qed.
 
-Definition substate {L : Set} (g : state) (f : injection L g) : state.
+Definition substate {L L' : Set} (g : state L') (f : injection L L') : state L.
   (* I'm assuming f is injective, which might not be the best definition *)
 Proof.
   intros.
@@ -755,7 +755,7 @@ Notation "f <+> f'" := (sum_inj f f') (at level 50, left associativity).
 Notation "f >>->> f'" := (compose_surj f f') (at level 60, right associativity).
 Notation "f >->-> f'" := (compose_inj f f') (at level 60, right associativity).
 
-Lemma tensor_product_comm : forall g g',
+Lemma tensor_product_comm {L L'} : forall (g : state L) (g' : state L'),
   g (+) g' == g' (+) g.
 Proof.
   simplify.
@@ -769,7 +769,7 @@ Proof.
   eapply InterleaveWitness; eauto.
 Defined.
 
-Lemma tensor_product_assoc : forall g h i,
+Lemma tensor_product_assoc {L M N} : forall (g : state L) (h : state M) (i : state N),
   g (+) (h (+) i) == (g (+) h) (+) i.
 Proof.
   simplify.
@@ -823,25 +823,25 @@ Defined.
 
 Definition empty_state := indiscrete_on (Fin.t 0).
 
-Lemma tensor_product_id_r : forall g,
+Lemma tensor_product_id_r {L} : forall (g : state L),
   g (+) empty_state == g.
 Proof.
   intro.
   apply Isomorphism with (f_iso := sum_0_r) (f'_iso := inl);
   simplify; [ cases l; [ equality | invert t ] | equality | .. ].
   propositional.
-  replace X with (lift_traversal_seq inl (lift_traversal_seq sum_0_r X) : traversal_seq (g + Fin.t 0))
+  replace X with (lift_traversal_seq inl (lift_traversal_seq sum_0_r X) : traversal_seq (L + Fin.t 0))
     by (apply lift_compose_id; intros; cases x; try equality; invert t).
   econstructor; eauto.
   apply interleaving_empty_r; eauto.
   
   eapply interleave_preserves_l.
-  replace (lift_traversal_seq inl (lift_traversal_seq sum_0_r X) : traversal_seq (g + Fin.t 0)) with X
+  replace (lift_traversal_seq inl (lift_traversal_seq sum_0_r X) : traversal_seq (L + Fin.t 0)) with X
     by (apply eq_sym; apply lift_compose_id; intros; cases x; try equality; invert t).
   eauto.
 Defined.
 
-Lemma tensor_product_id_l : forall g,
+Lemma tensor_product_id_l {L} : forall (g : state L),
   empty_state (+) g == g.
 Proof.
   intro.
@@ -850,7 +850,7 @@ Proof.
   apply tensor_product_id_r.
 Defined.
 
-Lemma quotient_quotient : forall {L L' : Set} (g : state) (f : g ->> L) (f' : L ->> L'),
+Lemma quotient_quotient : forall {L M N : Set} (g : state L) (f : L ->> M) (f' : M ->> N),
   g /~ f /~ f' == g /~ (f' >>->> f).
 Proof.
   intros.
@@ -880,8 +880,8 @@ Proof.
   eapply lift_replace; assumption.
 Defined.
 
-Lemma quotient_identity : forall g,
-  g /~ (id_surj g) == g.
+Lemma quotient_identity {L} : forall (g : state L),
+  g /~ (id_surj L) == g.
 Proof.
   intro.
   eapply Isomorphism.
@@ -898,7 +898,7 @@ Proof.
   rewrite lift_id; assumption.
 Defined.
 
-Lemma substate_substate : forall {L L' : Set} (g : state) (f : L >-> g) (f' : L' >-> L),
+Lemma substate_substate : forall {L M N : Set} (g : state N) (f : M >-> N) (f' : L >-> M),
   g |_ f |_ f' == g |_ (f >->-> f').
 Proof.
   intros.
@@ -914,8 +914,8 @@ Proof.
   rewrite lift_compose in *; assumption.
 Defined.
 
-Lemma substate_identity : forall g,
-  g |_ (id_inj g) == g.
+Lemma substate_identity {L} : forall (g : state L),
+  g |_ (id_inj L) == g.
 Proof.
   intro.
   eapply Isomorphism.
@@ -929,7 +929,7 @@ Proof.
   trivial.
 Defined.
 
-Lemma tensor_product_quotient : forall {L L' : Set} (g g' : state) (f : g ->> L) (f' : g' ->> L'),
+Lemma tensor_product_quotient {L L' M M' : Set} : forall (g : state L) (g' : state L') (f : L ->> M) (f' : L' ->> M'),
   g /~ f (+) g' /~ f' == (g (+) g') /~ (f [+] f').
 Proof.
   intros.
@@ -941,7 +941,7 @@ Proof.
   apply interleave_trcl_image.
 Defined.
 
-Lemma tensor_product_substate : forall {L L' : Set} (g g' : state) (f : L >-> g) (f' : L' >-> g'),
+Lemma tensor_product_substate  {L L' M M' : Set} : forall (g : state M) (g' : state M') (f : L >-> M) (f' : L' >-> M'),
   g |_ f (+) g' |_ f' == (g (+) g') |_ (f <+> f').
 Proof.
   intros.
@@ -974,7 +974,7 @@ Proof.*)
   invert H.*)
 (*Admitted.*)
 
-Lemma tensor_product_isomorphic : forall g g' h h',
+Lemma tensor_product_isomorphic {L L' M M'} : forall (g : state L) (g' : state L') (h : state M) (h' : state M'),
   g == g' ->
   h == h' ->
   g (+) h == g' (+) h'.
@@ -1000,12 +1000,12 @@ Proof.
   eapply interleaving_lift; eauto.
 Defined.
 
-Lemma quotient_isomorphic : forall {L : Set} (g g' : state) (q : g ->> L) (q' : g' ->> L),
+Lemma quotient_isomorphic {L L' M : Set} : forall (g : state L) (g' : state L') (q : L ->> M) (q' : L' ->> M),
   (* g == g', and ... *)
   forall (iso : g == g'),
   (* ... the isomorphism sends q to q' *)
-  (forall (l : g), q l = q' (f_iso iso l)) ->
-  (forall (l' : g'), q' l' = q (f'_iso iso l')) ->
+  (forall (l : L), q l = q' (f_iso iso l)) ->
+  (forall (l' : L'), q' l' = q (f'_iso iso l')) ->
   g /~ q == g' /~ q'.
 Proof.
   intros.
@@ -1034,7 +1034,7 @@ Proof.
   assumption.
 Defined.
 
-Lemma substate_isomorphic : forall {L : Set} (g g' : state) (i : L >-> g) (i' : L >-> g') (f : g -> g') (f' : g' -> g),
+Lemma substate_isomorphic {L M M' : Set} : forall (g : state M) (g' : state M') (i : L >-> M) (i' : L >-> M'),
   (* g == g', and ... *)
   forall (iso : g == g'),
   (* ... the isomorphism sends i to i' *)
@@ -1059,7 +1059,7 @@ Proof.
   apply (H_iso_iff iso); assumption.
 Defined.
 
-Definition isomorphic_surj (g h : state) : g == h -> (g ->> h).
+Definition isomorphic_surj {L M} (g : state L) (h : state M) : g == h -> (L ->> M).
 Proof.
   intro.
   apply Surjection with (f_surj := f_iso H).
@@ -1068,7 +1068,7 @@ Proof.
   eauto using H_iso_r.
 Defined.
 
-Definition isomorphic_inj (g h : state) : g == h -> (g >-> h).
+Definition isomorphic_inj {L M} (g : state L) (h : state M) : g == h -> (L >-> M).
 Proof.
   intro.
   apply Injection with (f_inj := f_iso H).
@@ -1077,9 +1077,9 @@ Proof.
   equality.
 Defined.
 
-Fixpoint tensor_product_multi (gs : list state) : state := match gs with
-  | [] => empty_state
-  | g :: gs' => g (+) tensor_product_multi gs'
+Fixpoint tensor_product_multi (gs : list locState) : locState := match gs with
+  | [] => LocState empty_state
+  | g :: gs' => LocState (g (+) tensor_product_multi gs')
 end.
 
 Notation "((+)) g" := (tensor_product_multi g) (at level 30, no associativity).
@@ -1148,19 +1148,19 @@ Proof.
   apply IHxs; assumption.
 Qed.
 
-Inductive simulates (class : state -> Prop) : state -> Type :=
-  | SimulatesSelf : forall g : state, class g -> simulates class g
+Inductive simulates (class : locState -> Prop) : locState -> Type :=
+  | SimulatesSelf : forall g : locState, class g -> simulates class g
   | SimulatesTensorProduct : forall g g',
       simulates class g ->
       simulates class g' ->
-      simulates class (g (+) g')
-  | SimulatesQuotient : forall {L : Set} (g : state) (f : surjection g L),
+      simulates class (LocState (g (+) g'))
+  | SimulatesQuotient : forall {L : Set} (g : locState) (f : locs g ->> L),
       simulates class g ->
-      simulates class (g /~ f)
-  | SimulatesSubstate : forall {L : Set} (g : state) (f : injection L g),
+      simulates class (LocState (g /~ f))
+  | SimulatesSubstate : forall {L : Set} (g : locState) (f : L >-> locs g),
       simulates class g ->
-      simulates class (g |_ f)
-  | Simulatesisomorphic : forall g g',
+      simulates class (LocState (g |_ f))
+  | Simulatesisomorphic : forall (g g' : locState),
       simulates class g ->
       g == g' ->
       simulates class g'.
