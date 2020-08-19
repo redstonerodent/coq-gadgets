@@ -1074,15 +1074,17 @@ Proof.
 Defined.
 
 Lemma Forall_app : forall (A : Type) (P : A -> Prop) (xs ys : list A),
-  Forall P xs ->
-  Forall P ys ->
+  (Forall P xs /\ Forall P ys) <->
   Forall P (xs ++ ys).
 Proof.
-  induct xs; eauto.
-  invert 1; intros.
-  constructor.
-  assumption.
-  apply IHxs; assumption.
+  induct xs; propositional; eauto; simplify.
+  invert H0; constructor; eauto.
+  rewrite <- IHxs; eauto.
+  invert H.
+  rewrite <- IHxs in H3.
+  constructor; propositional.
+  invert H.
+  rewrite <- IHxs in H3; propositional.
 Qed.
 
 Hint Resolve Forall_app : core.
@@ -1179,8 +1181,8 @@ Proof.
     apply SimpleSimulation with 
       (sim_gs := sim_gs0 ++ sim_gs1)
       (sim_q := sim_q0 [+] sim_q1 >>->> isomorphic_surj _ _ H1)
-      (sim_i := sim_i0 <+> sim_i1);
-    eauto.
+      (sim_i := sim_i0 <+> sim_i1).
+    apply Forall_app; eauto.
     apply identical_trans with (h := ((+)) (sim_gs0 ++ sim_gs1) 
       /~ isomorphic_surj (((+)) (sim_gs0 ++ sim_gs1)) (((+)) sim_gs0 (+) ((+)) sim_gs1) H1
       /~ (sim_q0 [+] sim_q1)
@@ -1233,8 +1235,8 @@ Admitted.
 
 Lemma simulates_isomorphic : forall c (g g' : locState),
   g == g' ->
-  simulates c g ->
-  simulates c g'.
+  c ~~> g ->
+  c ~~> g'.
 Proof.
   intros.
   destruct g, g'.
@@ -1247,6 +1249,8 @@ Proof.
   apply quotient_isomorphic with (iso := H);
   eauto using (H_iso_r H).
 Qed.
+
+Hint Resolve simulates_isomorphic : core.
 
 Definition inj_0 (S : Set) : Fin.t 0 >-> S.
 Proof.

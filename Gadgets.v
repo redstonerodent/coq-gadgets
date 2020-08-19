@@ -140,26 +140,33 @@ Proof.
   trivial.
 Qed.
 
-Lemma lift_split : forall {L L' : Set} X0 (f : L -> L') X Y,
-  lift_traversal_seq f X0 = X ++ Y ->
-  exists X' Y', lift_traversal_seq f X' = X /\ lift_traversal_seq f Y' = Y /\ X0 = X' ++ Y'.
+Lemma map_split : forall {L L'} X0 (f : L -> L') X Y,
+  map f X0 = X ++ Y ->
+  exists X' Y', map f X' = X /\ map f Y' = Y /\ X0 = X' ++ Y'.
 Proof.
   induct X0; simplify.
   cases X; cases Y; try discriminate.
   do 2 exists [].
   easy.
-  destruct a.
   cases X; [cases Y | ..]; invert H.
-  specialize (IHX0 f [] (lift_traversal_seq f X0)).
+  specialize (IHX0 f [] (map f X0)).
   propositional.
-  invert H; invert H0; propositional.
-  exists []; exists (Traversal entrance0 exit0 :: x0).
-  propositional; simplify;
-  cases x; simplify; try (destruct t; discriminate); subst; equality.
+  first_order.
+  exists []; exists (a :: X0).
+  propositional; simplify; equality.
   specialize (IHX0 f X Y H2).   
   invert IHX0; invert H; propositional.
-  exists (Traversal entrance0 exit0 :: x); exists x0.
+  exists (a :: x); exists x0.
   propositional; simplify; equality.
+Qed.
+
+Lemma lift_split : forall {L L' : Set} X0 (f : L -> L') X Y,
+  lift_traversal_seq f X0 = X ++ Y ->
+  exists X' Y', lift_traversal_seq f X' = X /\ lift_traversal_seq f Y' = Y /\ X0 = X' ++ Y'.
+Proof.
+  intros.
+  apply map_split in H.
+  first_order.
 Qed.
 
 Lemma lift_eq : forall {L L' : Set} (f f' : L -> L') X,
@@ -450,12 +457,13 @@ Ltac replacement b :=
   end.
 
 Lemma trcl_split {L : Set} : forall (X Y : traversal_seq L) T,
-  transitive_closure T (X ++ Y) ->
+  transitive_closure T (X ++ Y) <->
   exists (X' Y' : traversal_seq L), T (X' ++ Y')
   /\ transitive_closure (fun Z => Z = X') X
   /\ transitive_closure (fun Z => Z = Y') Y.
 Proof.
-  induct 1.
+  propositional.
+  induct H.
   exists X, Y; eauto.
   apply replace_decomp in H; first_order; subst.
   apply common_decomposition in H1; first_order; subst.
@@ -475,6 +483,23 @@ Proof.
   exists x, x2; propositional.
   eapply TrClosureContract; [ .. | eassumption ].
   replacement (Traversal a c).
+
+  first_order.
+  induct H0; subst.
+  induct H1; subst.
+  all: eauto.
+Qed.
+
+Lemma trcl_witness {L} : forall (T : traversal_seq L -> Prop) X,
+  transitive_closure T X ->
+  exists Y, T Y /\
+  transitive_closure (fun z => z=Y) X.
+Proof.
+  induct 1.
+  exists X; eauto.
+  invert IHtransitive_closure.
+  exists x; propositional.
+  eapply TrClosureContract; eassumption.
 Qed.
 
 (* closures preserve other properties *)
