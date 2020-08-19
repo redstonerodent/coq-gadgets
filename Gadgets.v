@@ -190,6 +190,12 @@ Proof.
   all: unfold lift_traversal_seq; repeat rewrite map_app; eauto.
 Qed.
 
+Lemma lift_app {L L' : Set} : forall (f : L -> L') X Y,
+  lift_traversal_seq f (X++Y) = lift_traversal_seq f X ++ lift_traversal_seq f Y.
+Proof.
+  unfold lift_traversal_seq; eauto using map_app.
+Qed.
+
 Record isomorphism {L L' : Set} (g : state L) (g' : state L') := Isomorphism {
   f_iso : L -> L';
   f'_iso : L' -> L;

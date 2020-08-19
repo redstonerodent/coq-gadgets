@@ -253,6 +253,18 @@ Proof.
   induct Z; interleave_helper.
 Qed.
 
+Lemma interleaving_app {A B : Set} : forall Z Z' (X X' : traversal_seq A) (Y Y' : traversal_seq B),
+  interleaving X Y Z ->
+  interleaving X' Y' Z' ->
+  interleaving (X++X') (Y++Y') (Z++Z').
+Proof.
+  induct Z; simplify.
+  interleave_helper.
+  invert H; invert H3.
+  eapply InterleavingStepL; eauto.
+  eapply InterleavingStepR; eauto.
+Qed.
+
 Lemma interleave_preserves_l {L L' : Set} : forall (X : traversal_seq L) (T : traversal_seq L -> Prop) (T' : traversal_seq L' -> Prop),
   interleave T T' (lift_traversal_seq inl X) -> T X.
 Proof.

@@ -58,13 +58,84 @@ Definition one_state (g : locState) := forall (t : traversal (locs g)) (H : g [t
 Definition discrete (g : locState) := g === discrete_on (locs g).
 Definition indiscrete (g : locState) := g === indiscrete_on (locs g).
 
-Definition rev_seq {L} (X : traversal_seq L) : traversal_seq L := map
+Notation "X ^" := (map
   (fun x => match x with Traversal a b => Traversal b a end)
-  (rev X).
+  (rev X)) (at level 30).
+
+Lemma rev_app {L : Set} : forall (X Y : traversal_seq L),
+  (X++Y)^ = Y^++X^.
+Proof.
+  induct X; simplify; trivial.
+  repeat rewrite map_app.
+  rewrite IHX.
+  simplify.
+  equality.
+Qed.
+
+Lemma rev_involution {L : Set} : forall (X : traversal_seq L),
+  X^^ = X.
+Proof.
+  induct X; simplify; trivial.
+  rewrite map_app; simplify.
+  rewrite rev_app.
+  destruct a.
+  rewrite IHX.
+  equality.
+Qed.
+
+Lemma interleaving_rev {L L' : Set} : forall Z (X : traversal_seq L) (Y : traversal_seq L'),
+  interleaving X Y Z -> interleaving (X^) (Y^) (Z^).
+Proof.
+  induct Z; propositional; simplify.
+  apply interleaving_empty in H; propositional; subst.
+  constructor; eauto.
+  interleave_helper;
+  repeat rewrite map_app; simplify.
+  rewrite <- (app_nil_r (Y^)).
+  apply interleaving_app; eauto.
+  eapply InterleavingStepL; eauto; constructor; eauto.
+  rewrite <- (app_nil_r (X^)).
+  apply interleaving_app; eauto.
+  eapply InterleavingStepR; eauto; constructor; eauto.
+Qed.
+
+Hint Resolve interleaving_rev : core.
+
+Lemma trcl_rev {L : Set} : forall T T' (X : traversal_seq L),
+  transitive_closure T X ->
+  (forall X, T X <-> T' (X^)) ->
+  transitive_closure T' (X^).
+Proof.
+  induct 1; intros.
+  apply TrClosureExtends.
+  apply H0; assumption.
+  apply TrClosureContract with
+    (Y0 := Y^)
+    (a0 := c)
+    (b0 := b)
+    (c0 := a).
+  apply replace_decomp in H; first_order; subst.
+  simplify.
+  repeat rewrite rev_app.
+  simplify.
+  repeat rewrite map_app.
+  eauto.
+  eauto.
+Qed.
+
+Lemma lift_rev {L L' : Set} : forall (f : L -> L') X,
+  (lift_traversal_seq f X)^ = lift_traversal_seq f (X^).
+Proof.
+  induct X; simplify; eauto.
+  repeat rewrite map_app; destruct a; simplify.
+  rewrite IHX.
+  rewrite lift_app.
+  equality.
+Qed.
 
 Definition reversible (g : locState) := forall (X Y : traversal_seq (locs g)),
   g X -> g Y ->
-  g (X ++ rev_seq X ++ Y).
+  g (X ++ X^ ++ Y).
 
 Lemma one_state_characterization : forall g,
   one_state g <-> exists (f : traversal (locs g) -> Prop),
@@ -180,7 +251,7 @@ Proof.
       exists (lift_traversal_seq f x0), x1.
       propositional.
       invert H2.
-      unfold lift_traversal_seq; rewrite <- map_app.
+      rewrite <- lift_app.
       constructor.
       apply H in H5; apply H.
       apply Forall_app; eauto.
@@ -304,3 +375,65 @@ Proof.
   - first_order.
   - first_order.
 Qed.
+
+(*Definition test : Fin.t 2 -> Fin.t 1 + Fin.t 1.
+Proof.
+  intro.
+  invert H.
+    exact (inl Fin.F1).
+  exact (inr Fin.F1).
+Defined.*)
+
+Lemma indiscrete_not_closed : ~ simulation_closed indiscrete.
+Proof.
+  unfold simulation_closed; intro.
+  assert (indiscrete ~~> (LocState (discrete_on (Fin.t 2)))).
+  apply simulates_isomorphic with (g := LocState (indiscrete_on (Fin.t 1) (+) indiscrete_on (Fin.t 1))).
+  eapply Isomorphism with (f_iso := fun x => match x with
+    | inl _ => Fin.F1
+    | inr _ => Fin.FS Fin.F1
+    end).
+  Unshelve.
+  6: intro; invert H0; [ exact (inl Fin.F1) | exact (inr Fin.F1) ].
+  all: simplify.
+  cases l;
+  unfold eq_rec_r;
+  simplify;
+  f_equal.
+Admitted.
+
+Lemma reversible_closed : simulation_closed reversible.
+Proof.
+  apply closure_induction; unfold reversible; simplify; propositional.
+  - invert H1; invert H2.
+    exists (X0 ++ X0^ ++ X1)
+           (Y0 ++ Y0^ ++ Y1);
+    eauto.
+    repeat apply interleaving_app; eauto.
+  - apply trcl_witness in H0; apply trcl_witness in H1;
+    first_order.
+    apply trcl_split.
+    exists x0, (x0^ ++ x).
+    propositional.
+    invert H1; invert H0.
+    rewrite lift_rev.
+    repeat rewrite <- lift_app.
+    constructor.
+    eauto.
+    apply trcl_split.
+    exists (x0^), x;
+    propositional.
+    eapply trcl_rev; eauto.
+    propositional.
+    equality.
+    rewrite <- (rev_involution X0), <- (rev_involution x0).
+    equality.
+  - invert H0; invert H1.
+    constructor.
+    repeat rewrite lift_app.
+    rewrite <- lift_rev.
+    eauto.
+  - apply H0.
+    apply H; apply H0; assumption.
+Qed.
+(* that was straightforward enough that it's probably reasonable to prove the generalized version *)
