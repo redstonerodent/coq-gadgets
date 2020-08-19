@@ -3,7 +3,7 @@ Require Import Frap.Frap Gadgets Simulations.
 Definition simulation_closed (class : locState -> Prop) :=
   forall (g : locState), class ~~> g -> class g.
 
-Lemma simulation_induction (class : locState -> Prop) :
+Lemma closure_induction (class : locState -> Prop) :
   class (LocState empty_state) ->
   (forall g g', class g -> class g' -> class (LocState (g (+) g'))) ->
   (forall {L} g (f : locs g ->> L), class g -> class (LocState (g /~ f))) ->
@@ -106,7 +106,7 @@ Lemma one_state_closed : simulation_closed one_state.
 Proof.
   eapply closed_extensionality.
   apply one_state_characterization.
-  apply simulation_induction;
+  apply closure_induction;
   simplify; propositional;
   first_order.
   - exists (fun x => True).
@@ -201,46 +201,106 @@ Proof.
     eauto.
 Qed.
 
+Lemma discrete_characterization : forall g,
+  discrete g <-> forall X, g X <-> Forall (fun t => match t with Traversal a b => a=b end) X.
+Proof.
+  unfold discrete, identical.
+  simplify.
+  enough (forall X : traversal_seq (locs g),
+      prefix_closed_closure (self_loop_closure (transitive_closure
+              (fun x : traversal_seq (locs g) => False \/ x = []))) X <->
+      Forall
+        (fun t : traversal (locs g) => match t with
+         | Traversal a b => a = b end) X) by first_order.
+  propositional.
+  - eapply pr_closure_minimal in H.
+    eassumption.
+    unfold prefix_closed; simplify.
+    apply Forall_app in H0; propositional.
+    intros.
+    eapply sl_closure_minimal in H0.
+    eassumption.
+    unfold self_loops; simplify.
+    apply replace_decomp in H1; first_order; subst.
+    apply Forall_app; apply Forall_app in H2; propositional.
+    apply Forall_app; apply Forall_app in H3; propositional.
+    eauto.
+    intros.
+    eapply tr_closure_minimal in H1.
+    eassumption.
+    unfold transitive; simplify.
+    apply replace_decomp in H2; first_order; subst.
+    apply Forall_app; apply Forall_app in H3; propositional.
+    apply Forall_app; apply Forall_app in H4; propositional.
+    invert H3; invert H8.
+    eauto.
+    propositional; subst; constructor.
+  - apply PrClosureExtends.
+    eapply sl_closure_monotonic.
+    apply TrClosureExtends.
+    induct X; eauto.
+    invert H; destruct a; subst.
+    propositional.
+    eapply SLClosureAddLoop; eauto.
+    replacement (Traversal exit exit).
+Qed.
+
 Lemma discrete_closed : simulation_closed discrete.
 Proof.
-  apply simulation_induction; unfold discrete; unfold identical;
+  eapply closed_extensionality.
+  apply discrete_characterization.
+  apply closure_induction;
   simplify; propositional.
   - cases X; [ eauto | destruct t; invert entrance ].
-  - apply pr_closure_minimal with (T' := fun X => exists Y, X = map (fun x => Traversal x x) Y) in H1; eauto.
-    first_order; subst.
-    induct x.
-    interleave_helper; eauto.
-    simplify.
-    cases a.
-    change (step (interleave g g') (lift_traversal_seq inl [Traversal l l]) (map (fun z => Traversal z z) x)).
-    apply interleave_step_l.
-    eapply interleave_monotonic; [ .. | eauto ]; eauto.
-    intros.
+  - induct X; eauto; destruct a; constructor.
     interleave_helper.
-    unfold step; simplify.
-    eapply Hsl.
-    2: exact H1.
-    replacement (Traversal l l).
-    (* there must be a better way *)
-    rewrite (cons_app_1 _ X).
-    eauto.
-
-    unfold prefix_closed; simplify.
-    first_order.
-    apply eq_sym in H2.
-    apply map_split in H2.
-    first_order.
-    exists x0; equality.
-    clear; intros.
-    apply sl_closure_minimal with (T' := fun X => exists Y, X = map (fun x => Traversal x x) Y) in H; eauto.
-    unfold self_loops; simplify; subst.
-    first_order.
-    subst.
-  
-
-  interleave_helper.
-
-  all: try match goal with
-  | [ X : traversal_seq (Fin.t 0) |- _ ] => cases X; [ eauto | destruct t; invert entrance ]
-  end.
-  admit.
+    apply H in H2; invert H2; reflexivity.
+    apply H0 in H3; invert H3; reflexivity.
+    apply IHX.
+    repeat interleave_simp.
+    apply H in H2; invert H2; apply H in H7.
+    exists X' Y; eauto.
+    apply H0 in H3; invert H3; apply H0 in H7.
+    exists X0 Y'; eauto.
+  - induct X.
+    exists [] []; eauto; constructor; eauto.
+    invert H1; propositional.
+    repeat interleave_simp.
+    exists (Traversal l l :: X0) Y; eauto.
+    apply H in H2.
+    apply H; constructor; eauto.
+    interleave_helper.
+    exists X0 (Traversal l l :: Y); eauto.
+    apply H0 in H3.
+    apply H0; constructor; eauto.
+    interleave_helper.
+  - eapply tr_closure_minimal in H0; eauto.
+    unfold transitive; simplify.
+    apply replace_decomp in H1; first_order; subst.
+    apply Forall_app; apply Forall_app in H2; propositional.
+    apply Forall_app; apply Forall_app in H3; propositional.
+    invert H2; invert H7; constructor; trivial.
+    propositional.    
+    invert H1.
+    apply H in H2.
+    induct X0; constructor; invert H2; destruct a; equality.
+  - apply TrClosureExtends.
+    induct X; eauto.
+    invert H0; destruct a; subst.
+    pose proof (H_surj _ _ f exit); first_order; subst.
+    invert H1.
+    change (induced_image f g (lift_traversal_seq f (Traversal x x :: X0))).
+    constructor.
+    eapply Hsl; eauto.
+    replacement (Traversal x x).
+  - invert H0.
+    induct X; constructor; simplify; destruct a;
+    apply H in H1; invert H1.
+    eauto using H_inj.
+    apply H in H4; propositional.
+  - constructor.
+    apply H.
+    induct X; constructor; destruct a; invert H0; equality.
+  - first_order.
+  - first_order.
+Qed.
