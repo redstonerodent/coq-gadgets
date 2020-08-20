@@ -137,6 +137,67 @@ Definition reversible (g : locState) := forall (X Y : traversal_seq (locs g)),
   g X -> g Y ->
   g (X ++ X^ ++ Y).
 
+Inductive maybe_reversed (I : Set) :=
+  | forwards : I -> maybe_reversed I
+  | backwards : I -> maybe_reversed I.
+
+Definition mr_realize {I L : Set} (f : I -> traversal_seq L) (mr : maybe_reversed I) : traversal_seq L :=
+    match mr with
+    | forwards _ X => f X
+    | backwards _ X => f X ^
+    end.
+
+(*
+  represents an 'algebraic' class 
+  elements of alg_index_set are variables for traversal sequences
+  given instantiations for these variables,
+    alg_antecedents is some concatenations of them, and
+    alg_consequent represents a concatenation of them and their reverses
+*)
+Record algebraic_class_rep := AlgClass {
+  alg_index_set : Set;
+  alg_antecedents : list alg_index_set -> Prop;
+  alg_consequent : list (maybe_reversed alg_index_set)
+}.
+
+(*
+  the class represented: gadgets with the property that
+  for any instantiation of the variables,
+  if all of the antecedents are legal,
+  then the consequent is legal
+*)
+Definition class_from_alg_rep (rep : algebraic_class_rep) (g : locState) : Prop := match rep with
+  | AlgClass i antes conseq => forall (f : i -> traversal_seq (locs g)),
+      (forall (ante : list i), antes ante -> g (concat (map f ante))) ->
+      g (concat (map (mr_realize f) conseq))
+  end.
+(* this class should be closed if every variable is in at most (exactly?) one antecedent *)
+
+Inductive two :=
+  | two_A
+  | two_B.
+
+Definition reversible_alg := AlgClass two
+  (fun x => x = [two_A] \/ x = [two_B])
+  [forwards _ two_A; backwards _ two_A; forwards _ two_B].
+
+Lemma reversible_equivalent : forall g, reversible g <-> class_from_alg_rep reversible_alg g.
+Proof.
+  unfold reversible; propositional; simplify.
+  pose proof (H0 [two_A]); simplify; propositional.
+  pose proof (H0 [two_B]); simplify; propositional.
+  eauto.
+  specialize (H (fun x => match x with
+    | two_A => X
+    | two_B => Y
+    end)).
+  simplify.
+  apply H.
+  propositional; subst; simplify; assumption.
+Qed.
+
+
+
 Lemma one_state_characterization : forall g,
   one_state g <-> exists (f : traversal (locs g) -> Prop),
   forall X, g X <-> Forall f X.
@@ -436,4 +497,7 @@ Proof.
   - apply H0.
     apply H; apply H0; assumption.
 Qed.
+
+
+
 (* that was straightforward enough that it's probably reasonable to prove the generalized version *)
