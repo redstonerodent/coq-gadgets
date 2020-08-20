@@ -265,6 +265,105 @@ Proof.
   eapply InterleavingStepR; eauto.
 Qed.
 
+
+Fixpoint restrict_l {L L' : Set} (X : traversal_seq (L+L')) : traversal_seq L := match X with
+  | [] => []
+  | Traversal (inl a) (inl b) :: X' => Traversal a b :: restrict_l X'
+  | _ :: X' => restrict_l X'
+  end.
+
+Fixpoint restrict_r {L L' : Set} (X : traversal_seq (L+L')) : traversal_seq L' := match X with
+  | [] => []
+  | Traversal (inr a) (inr b) :: X' => Traversal a b :: restrict_r X'
+  | _ :: X' => restrict_r X'
+  end.
+
+Lemma interleaving_restrict_l {L L' : Set} (Z : traversal_seq (L+L')) X Y :
+  interleaving X Y Z ->
+  X = restrict_l Z.
+Proof.
+  induct Z; simplify.
+  interleave_helper.
+  interleave_helper.
+  f_equal.
+  eauto.
+Qed.
+
+Lemma interleaving_restrict_r {L L' : Set} (Z : traversal_seq (L+L')) X Y :
+  interleaving X Y Z ->
+  Y = restrict_r Z.
+Proof.
+  induct Z; simplify.
+  interleave_helper.
+  interleave_helper.
+  f_equal.
+  eauto.
+Qed.
+
+Lemma interleaving_app' {L L' : Set} (Z Z' : traversal_seq (L+L')) X Y :
+  interleaving X Y (Z++Z') ->
+  exists A A' B B',
+    X = A++A' /\
+    Y = B++B' /\
+    interleaving A B Z /\
+    interleaving A' B' Z'.
+Proof.
+  induct Z; simplify.
+  exists [], X, [], Y; propositional.
+  interleave_helper.
+  repeat interleave_simp.
+  specialize (IHZ Z' X' Y); first_order; subst.
+  rewrite app_comm_cons.
+  repeat eexists; eauto.
+  interleave_helper.
+  specialize (IHZ Z' X Y'); first_order; subst.
+  rewrite app_comm_cons.
+  repeat eexists; eauto.
+  interleave_helper.
+Qed.
+
+Lemma restrict_l_app {L L' : Set} : forall (X Y : traversal_seq (L+L')),
+  restrict_l (X++Y) = restrict_l X ++ restrict_l Y.
+Proof.
+  induct X; simplify; eauto.
+  interleave_helper.
+  equality.
+Qed.
+
+Lemma restrict_l_concat {L L' : Set} : forall (X : list (traversal_seq (L+L'))),
+  concat (map restrict_l X) = restrict_l (concat X).
+Proof.
+  induct X; simplify; eauto.
+  rewrite IHX.
+  rewrite restrict_l_app; trivial.
+Qed.
+
+Lemma restrict_r_app {L L' : Set} : forall (X Y : traversal_seq (L+L')),
+  restrict_r (X++Y) = restrict_r X ++ restrict_r Y.
+Proof.
+  induct X; simplify; eauto.
+  interleave_helper.
+  equality.
+Qed.
+
+Lemma restrict_r_concat {L L' : Set} : forall (X : list (traversal_seq (L+L'))),
+  concat (map restrict_r X) = restrict_r (concat X).
+Proof.
+  induct X; simplify; eauto.
+  rewrite IHX.
+  rewrite restrict_r_app; trivial.
+Qed.
+
+Lemma In_decomp {L} : forall (a : L) X,
+  In a X ->
+  exists Y Z, X = Y ++ [a] ++ Z.
+Proof.
+  induct X; propositional; invert H.
+  exists [], X; equality.
+  first_order.
+  exists (a0 :: x), x0; simplify; equality.
+Qed.
+
 Lemma interleave_preserves_l {L L' : Set} : forall (X : traversal_seq L) (T : traversal_seq L -> Prop) (T' : traversal_seq L' -> Prop),
   interleave T T' (lift_traversal_seq inl X) -> T X.
 Proof.

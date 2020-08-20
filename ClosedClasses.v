@@ -437,14 +437,6 @@ Proof.
   - first_order.
 Qed.
 
-(*Definition test : Fin.t 2 -> Fin.t 1 + Fin.t 1.
-Proof.
-  intro.
-  invert H.
-    exact (inl Fin.F1).
-  exact (inr Fin.F1).
-Defined.*)
-
 Lemma indiscrete_not_closed : ~ simulation_closed indiscrete.
 Proof.
   unfold simulation_closed; intro.
@@ -498,6 +490,86 @@ Proof.
     apply H; apply H0; assumption.
 Qed.
 
+Lemma alg_class_closed : forall (alg_class : algebraic_class_rep),
+  forall (s : alg_index_set alg_class -> list (alg_index_set alg_class)), 
+    (forall (i : alg_index_set alg_class), alg_antecedents alg_class (s i) /\
+         (forall (A : list (alg_index_set alg_class)),
+              alg_antecedents alg_class A ->
+              A = s i <->
+              In i A)) ->
+  simulation_closed (class_from_alg_rep alg_class).
+Proof.
+  intros.
+  destruct alg_class; unfold class_from_alg_rep; simplify.
+  apply closure_induction; simplify; propositional.
+  - specialize (H0 (fun x => restrict_l (f x))).
+    specialize (H1 (fun x => restrict_r (f x))).
 
+    exists 
+      (concat (map (mr_realize (fun x : alg_index_set0 => restrict_l (f x))) alg_consequent0))
+      (concat (map (mr_realize (fun x : alg_index_set0 => restrict_r (f x))) alg_consequent0)).
+    apply H0.
+    intros;
+    specialize (H2 ante); propositional;
+    rewrite <- map_map;
+    rewrite restrict_l_concat;
+    invert H4;
+    apply interleaving_restrict_l in H6; equality.
+    apply H1.
+    intros;
+    specialize (H2 ante); propositional;
+    rewrite <- map_map;
+    rewrite restrict_r_concat;
+    invert H4;
+    apply interleaving_restrict_r in H6; equality.
+    
+    assert (forall (i : alg_index_set0), interleaving (restrict_l (f i)) (restrict_r (f i)) (f i)).
+      intro.
+      specialize (H i); propositional.
+      specialize (H2 (s i)); propositional.
+      specialize (H4 (s i)); propositional.
+      apply In_decomp in H2; first_order.
+      rewrite H2 in H.
+      repeat rewrite map_app in H.
+      repeat rewrite concat_app in H.
+      invert H; first_order.
+      apply interleaving_app' in H7; first_order.
+      apply interleaving_app' in H9; first_order.
+      simplify.
+      specialize (interleaving_restrict_l _ _ _ H11);
+      specialize (interleaving_restrict_r _ _ _ H11);
+      equality.
 
-(* that was straightforward enough that it's probably reasonable to prove the generalized version *)
+    clear H; clear H0; clear H1; clear H2.
+    induct alg_consequent0; simplify.
+    interleave_helper.
+    apply interleaving_app.
+    cases a; simplify; eauto.
+    apply IHalg_consequent0; eauto.
+  - (* seems to require choice: I need to pick a specific preimage (under f0 and trcl) of each variable's instatiation *)
+    admit.
+  - specialize (H0 (fun x => lift_traversal_seq f (f0 x))).
+    assert (forall ante : list alg_index_set0,
+        alg_antecedents0 ante ->
+        g (concat (map (fun x : alg_index_set0 => lift_traversal_seq f (f0 x)) ante))).
+      intros.
+      specialize (H1 ante); propositional.
+      invert H3.
+      rewrite <- map_map.
+      unfold lift_traversal_seq.
+      rewrite <- concat_map; eauto.
+    propositional.
+    constructor.
+    unfold lift_traversal_seq.
+    rewrite concat_map.
+    rewrite map_map.
+    erewrite map_ext; eauto.
+    intro.
+    cases a; simplify;
+    eauto using lift_rev.
+  - apply H1.
+    apply H0.
+    intros.
+    apply H1.
+    eauto.
+Admitted.
