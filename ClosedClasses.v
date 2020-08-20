@@ -173,9 +173,13 @@ Definition class_from_alg_rep (rep : algebraic_class_rep) (g : locState) : Prop 
   end.
 (* this class should be closed if every variable is in at most (exactly?) one antecedent *)
 
+Inductive one :=
+  | one_A.
+
 Inductive two :=
   | two_A
   | two_B.
+
 
 Definition reversible_alg := AlgClass two
   (fun x => x = [two_A] \/ x = [two_B])
@@ -196,7 +200,9 @@ Proof.
   propositional; subst; simplify; assumption.
 Qed.
 
-
+Definition reusable_alg := AlgClass one
+  (fun x => x = [one_A])
+  [forwards _ one_A; forwards _ one_A].
 
 Lemma one_state_characterization : forall g,
   one_state g <-> exists (f : traversal (locs g) -> Prop),
@@ -573,3 +579,23 @@ Proof.
     apply H1.
     eauto.
 Admitted.
+
+Corollary reversible_closed' : simulation_closed reversible.
+Proof.
+  eapply closed_extensionality.
+  apply reversible_equivalent.
+  apply alg_class_closed with (s := fun x => [x]).
+  unfold reversible_alg; simplify; propositional.
+  cases i; equality.
+  1,3: rewrite H; constructor; trivial.
+  all: subst; invert H; trivial; invert H0.
+Qed.
+
+Corollary reusable_closed : simulation_closed (class_from_alg_rep reusable_alg).
+Proof.
+  apply alg_class_closed with (s := fun x => [x]).
+  unfold reusable_alg; simplify; propositional.
+  cases i; equality.
+  rewrite H0; constructor; trivial.
+  subst; invert H0; trivial; invert H.
+Qed.
