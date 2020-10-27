@@ -44,10 +44,21 @@ Definition self_loops {L} (T : traversal_seq L -> Prop) : Prop :=
 Definition non_empty {L} (T : traversal_seq L -> Prop) : Prop := 
   T nil.
 
+
+Lemma replace2 : forall (L : Set) (A B : list L) (x1 x2 x3 : L) (xs : list L),
+    replace A B [x1; x2] [x3]
+    -> replace A B (x1 :: x2 :: xs) (x3 :: xs).
+Proof.
+  intros.
+  apply ReplaceAppR with (X := [x1; x2]) (Y := [x3]).
+  assumption.
+Qed.
+
 Hint Constructors replace : core.
+Hint Resolve replace2 : core.
 Hint Unfold prefix_closed transitive self_loops non_empty : core.
 
-Record state (locs : Set) : Type := State {
+Record gizmo (locs : Set) : Type := Gizmo {
   legal :> traversal_seq locs -> Prop;
   Hpr : prefix_closed legal;
   Htr : transitive legal;
@@ -55,9 +66,9 @@ Record state (locs : Set) : Type := State {
   Hne : non_empty legal
 }.
 
-Record locState : Type := LocState {
+Record locGizmo : Type := LocGizmo {
   locs : Set;
-  l_state :> state locs
+  l_gizmo :> gizmo locs
 }.
 
 Definition step {L} (T : traversal_seq L -> Prop) (t : traversal_seq L) (X : traversal_seq L) : Prop :=
@@ -100,8 +111,8 @@ Proof.
   tauto.
 Qed.
 
-Definition traverse {L : Set} (g : state L) (X : traversal_seq L) (p : g X) :=
-  State (step_pr X (Hpr g)) (step_tr X (Htr g)) (step_sl X (Hsl g)) (proj1 (step_ne g X) p).
+Definition traverse {L : Set} (g : gizmo L) (X : traversal_seq L) (p : g X) :=
+  Gizmo (step_pr X (Hpr g)) (step_tr X (Htr g)) (step_sl X (Hsl g)) (proj1 (step_ne g X) p).
 
 (* lift functions from locations to traversal sequences *)
 Definition lift_traversal_seq {L L' : Set} (f : L -> L') : traversal_seq L -> traversal_seq L' :=
@@ -196,7 +207,7 @@ Proof.
   unfold lift_traversal_seq; eauto using map_app.
 Qed.
 
-Record isomorphism {L L' : Set} (g : state L) (g' : state L') := Isomorphism {
+Record isomorphism {L L' : Set} (g : gizmo L) (g' : gizmo L') := Isomorphism {
   f_iso : L -> L';
   f'_iso : L' -> L;
   H_iso_l : forall l : L, f'_iso (f_iso l) = l;
@@ -204,14 +215,14 @@ Record isomorphism {L L' : Set} (g : state L) (g' : state L') := Isomorphism {
   H_iso_iff : forall (X : traversal_seq L), g' (lift_traversal_seq f_iso X) <-> g X
 }.
 
-Definition identical {L : Set} (g g' : state L) := forall (X : traversal_seq L), g' X <-> g X.
+Definition identical {L : Set} (g g' : gizmo L) := forall (X : traversal_seq L), g' X <-> g X.
 
 Notation "x == y" := (isomorphism x y) (at level 70, no associativity).
 Notation "x === y" := (identical x y) (at level 70, no associativity).
 
 Hint Unfold identical : core.
 
-Definition identical_isomorphic {L : Set} : forall (g g' : state L),
+Definition identical_isomorphic {L : Set} : forall (g g' : gizmo L),
   g === g' -> g == g'.
 Proof.
   intros.
@@ -221,14 +232,14 @@ Proof.
 Defined.
 
 (* this is an equivalence relation *)
-Definition isomorphic_refl {L : Set} : forall (g : state L), g == g.
+Definition isomorphic_refl {L : Set} : forall (g : gizmo L), g == g.
 Proof.
   intro.
   apply Isomorphism with (f_iso := id)  (f'_iso := id); try equality.
   simplify; propositional.
 Defined.
 
-Definition isomorphic_symm {L M : Set} : forall (g : state L) (h : state M),
+Definition isomorphic_symm {L M : Set} : forall (g : gizmo L) (h : gizmo M),
   g == h -> h == g.
 Proof.
   intros.
@@ -239,7 +250,7 @@ Proof.
   rewrite lift_compose_id; propositional.
 Defined.
 
-Definition isomorphic_trans {L M N : Set} : forall (g : state L) (h : state M) (i : state N),
+Definition isomorphic_trans {L M N : Set} : forall (g : gizmo L) (h : gizmo M) (i : gizmo N),
   g == h -> h == i -> g == i.
 Proof.
   intros.
@@ -252,19 +263,19 @@ Proof.
   propositional.
 Defined.
 
-Lemma identical_refl {L : Set} : forall (g : state L), g === g.
+Lemma identical_refl {L : Set} : forall (g : gizmo L), g === g.
 Proof.
   unfold identical; propositional. 
 Qed.
 
-Lemma identical_symm {L : Set} : forall (g  h : state L),
+Lemma identical_symm {L : Set} : forall (g  h : gizmo L),
   g === h -> h === g.
 Proof.
   unfold identical; propositional;
   apply H; assumption.
 Qed.
 
-Lemma identical_trans {L : Set} : forall (g h i : state L),
+Lemma identical_trans {L : Set} : forall (g h i : gizmo L),
   g === h -> h === i -> g === i.
 Proof.
   unfold identical; propositional. 
@@ -478,17 +489,17 @@ Proof.
   specialize (IHtransitive_closure x ([Traversal a b; Traversal b c] ++ x0)); simplify; first_order.
   exists x1, x2; propositional.
   eapply TrClosureContract; [ .. | eassumption ].
-  replacement (Traversal a c).
+  eauto.
   
   specialize (IHtransitive_closure (x ++ [Traversal a b; Traversal b c] ++ x1) Y); simplify; first_order.
   exists x0, x2; propositional.
   eapply TrClosureContract; [ .. | eassumption ].
-  replacement (Traversal a c).
+  eauto.
   
   specialize (IHtransitive_closure X (x1 ++ [Traversal a b; Traversal b c] ++ x0)); simplify; first_order.
   exists x, x2; propositional.
   eapply TrClosureContract; [ .. | eassumption ].
-  replacement (Traversal a c).
+  eauto.
 
   first_order.
   induct H0; subst.
@@ -627,9 +638,9 @@ Proof.
 Qed.
 
 (* indiscrete (i.e. maximally-connected) gadget with locations S *)
-Definition indiscrete_on (S : Set) : state S.
+Definition indiscrete_on (S : Set) : gizmo S.
 Proof.
-  eapply State with (locs := S) (legal := fun _ => True); easy.
+  eapply Gizmo with (locs := S) (legal := fun _ => True); easy.
 Defined.
 
 Example wire := indiscrete_on (Fin.t 2).
@@ -646,14 +657,14 @@ Proof.
   equality.
 Defined.
 
-Definition minimal_gadget_with {L : Set} (T : traversal_seq L -> Prop) : state L.
+Definition minimal_gadget_with {L : Set} (T : traversal_seq L -> Prop) : gizmo L.
 Proof.
-  apply State with (legal := prefix_closed_closure (self_loop_closure (transitive_closure (fun x => T x \/ x = []))));
+  apply Gizmo with (legal := prefix_closed_closure (self_loop_closure (transitive_closure (fun x => T x \/ x = []))));
   unfold non_empty; eauto.
 Defined.
 
 (* discrete (i.e. minimally-connected) gadget with locations S *)
-Definition discrete_on (S : Set) : state S := minimal_gadget_with (fun x : traversal_seq S => False).
+Definition discrete_on (S : Set) : gizmo S := minimal_gadget_with (fun x : traversal_seq S => False).
 
 Definition discrete_refl : forall (S : Set) X,
   indiscrete_on S == traverse (indiscrete_on S) X (indiscrete_legal X).
@@ -663,7 +674,7 @@ Proof.
   equality.
 Defined.
 
-Definition unique_1_loc_state {L L' : Set} : forall (g : state L) (g' : state L') (x : L) (y : L'),
+Definition unique_1_loc_gizmo {L L' : Set} : forall (g : gizmo L) (g' : gizmo L') (x : L) (y : L'),
   (forall x', x' = x) ->
   (forall y', y' = y) ->
   g == g'.
