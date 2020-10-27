@@ -1,14 +1,14 @@
 Require Import Frap.Frap Gizmos Simulations.
 
-Definition simulation_closed (class : locState -> Prop) :=
-  forall (g : locState), class ~~> g -> class g.
+Definition simulation_closed (class : locGizmo -> Prop) :=
+  forall (g : locGizmo), class ~~> g -> class g.
 
-Lemma closure_induction (class : locState -> Prop) :
-  class (LocState empty_state) ->
-  (forall g g', class g -> class g' -> class (LocState (g (+) g'))) ->
-  (forall {L} g (f : locs g ->> L), class g -> class (LocState (g /~ f))) ->
-  (forall {L} g (f : L >-> locs g), class g -> class (LocState (g |_ f))) ->
-  (forall {L} (g g' : state L), class (LocState g) -> g === g' -> class (LocState g')) ->
+Lemma closure_induction (class : locGizmo -> Prop) :
+  class (LocGizmo empty_gizmo) ->
+  (forall g g', class g -> class g' -> class (LocGizmo (g (+) g'))) ->
+  (forall {L} g (f : locs g ->> L), class g -> class (LocGizmo (g /~ f))) ->
+  (forall {L} g (f : L >-> locs g), class g -> class (LocGizmo (g |_ f))) ->
+  (forall {L} (g g' : gizmo L), class (LocGizmo g) -> g === g' -> class (LocGizmo g')) ->
   simulation_closed class.
 Proof.
   unfold simulation_closed.
@@ -16,7 +16,7 @@ Proof.
   induct H4; eauto.
 Qed.
 
-Lemma closed_isomorphic : forall class (g g' : locState),
+Lemma closed_isomorphic : forall class (g g' : locGizmo),
   simulation_closed class ->
   g == g' ->
   class g ->
@@ -52,11 +52,11 @@ Qed.
 
 
 
-Definition one_state (g : locState) := forall (t : traversal (locs g)) (H : g [t]),
+Definition unchanging (g : locGizmo) := forall (t : traversal (locs g)) (H : g [t]),
   g === traverse g [t] H.
 
-Definition discrete (g : locState) := g === discrete_on (locs g).
-Definition indiscrete (g : locState) := g === indiscrete_on (locs g).
+Definition discrete (g : locGizmo) := g === discrete_on (locs g).
+Definition indiscrete (g : locGizmo) := g === indiscrete_on (locs g).
 
 Notation "X ^" := (map
   (fun x => match x with Traversal a b => Traversal b a end)
@@ -133,7 +133,7 @@ Proof.
   equality.
 Qed.
 
-Definition reversible (g : locState) := forall (X Y : traversal_seq (locs g)),
+Definition reversible (g : locGizmo) := forall (X Y : traversal_seq (locs g)),
   g X -> g Y ->
   g (X ++ X^ ++ Y).
 
@@ -166,7 +166,7 @@ Record algebraic_class_rep := AlgClass {
   if all of the antecedents are legal,
   then the consequent is legal
 *)
-Definition class_from_alg_rep (rep : algebraic_class_rep) (g : locState) : Prop := match rep with
+Definition class_from_alg_rep (rep : algebraic_class_rep) (g : locGizmo) : Prop := match rep with
   | AlgClass i antes conseq => forall (f : i -> traversal_seq (locs g)),
       (forall (ante : list i), antes ante -> g (concat (map f ante))) ->
       g (concat (map (mr_realize f) conseq))
@@ -204,8 +204,8 @@ Definition reusable_alg := AlgClass one
   (fun x => x = [one_A])
   [forwards _ one_A; forwards _ one_A].
 
-Lemma one_state_characterization : forall g,
-  one_state g <-> exists (f : traversal (locs g) -> Prop),
+Lemma unchanging_characterization : forall g,
+  unchanging g <-> exists (f : traversal (locs g) -> Prop),
   forall X, g X <-> Forall f X.
 Proof.
   propositional.
@@ -240,10 +240,10 @@ Proof.
   apply H0 in H1; assumption.
 Qed.
 
-Lemma one_state_closed : simulation_closed one_state.
+Lemma unchanging_closed : simulation_closed unchanging.
 Proof.
   eapply closed_extensionality.
-  apply one_state_characterization.
+  apply unchanging_characterization.
   apply closure_induction;
   simplify; propositional;
   first_order.
@@ -378,9 +378,7 @@ Proof.
     apply TrClosureExtends.
     induct X; eauto.
     invert H; destruct a; subst.
-    propositional.
-    eapply SLClosureAddLoop; eauto.
-    replacement (Traversal exit exit).
+    eauto.
 Qed.
 
 Lemma discrete_closed : simulation_closed discrete.
@@ -430,7 +428,6 @@ Proof.
     change (induced_image f g (lift_traversal_seq f (Traversal x x :: X0))).
     constructor.
     eapply Hsl; eauto.
-    replacement (Traversal x x).
   - invert H0.
     induct X; constructor; simplify; destruct a;
     apply H in H1; invert H1.
@@ -446,8 +443,8 @@ Qed.
 Lemma indiscrete_not_closed : ~ simulation_closed indiscrete.
 Proof.
   unfold simulation_closed; intro.
-  assert (indiscrete ~~> (LocState (discrete_on (Fin.t 2)))).
-  apply simulates_isomorphic with (g := LocState (indiscrete_on (Fin.t 1) (+) indiscrete_on (Fin.t 1))).
+  assert (indiscrete ~~> (LocGizmo (discrete_on (Fin.t 2)))).
+  apply simulates_isomorphic with (g := LocGizmo (indiscrete_on (Fin.t 1) (+) indiscrete_on (Fin.t 1))).
   eapply Isomorphism with (f_iso := fun x => match x with
     | inl _ => Fin.F1
     | inr _ => Fin.FS Fin.F1
