@@ -44,6 +44,14 @@ Definition self_loops {L} (T : traversal_seq L -> Prop) : Prop :=
 Definition non_empty {L} (T : traversal_seq L -> Prop) : Prop := 
   T nil.
 
+Lemma replace0 : forall (L : Set) (A B : list L) (x : L) (xs : list L),
+    replace A B [] [x]
+    -> replace A B (xs) (x :: xs).
+Proof.
+  intros.
+  apply ReplaceAppR with (X := []) (Y := [x]).
+  assumption.
+Qed.
 
 Lemma replace2 : forall (L : Set) (A B : list L) (x1 x2 x3 : L) (xs : list L),
     replace A B [x1; x2] [x3]
@@ -55,7 +63,7 @@ Proof.
 Qed.
 
 Hint Constructors replace : core.
-Hint Resolve replace2 : core.
+Hint Resolve replace0 replace2 : core.
 Hint Unfold prefix_closed transitive self_loops non_empty : core.
 
 Record gizmo (locs : Set) : Type := Gizmo {
@@ -448,31 +456,6 @@ Ltac decompose_list :=
   | [ H : _ ++ _ = _ ++ _ :: _ |- _ ] => apply common_decomposition in H; first_order; subst
   end.
 
-(* sketchy tactic to solve trivial goals of the form (replace _ [x] _ _)*)
-(* input as 'b' what 'x' is supposed to be *)
-(* probably only works if x has existential variables so it doesn't rewrite too soon *)
-(* but idk how to control rewrites enough to fix that *)
-(* this only works when the second argument of 'replace' is a singleton, which is always true for me so far *)
-Ltac replacement b := 
-  match goal with
-  | [ |- replace _ _ _ _ ] => 
-    match goal with
-    | [ |- context[b :: ?x ]] => rewrite (cons_app_1 b x)
-    end;
-    repeat match goal with 
-    | [ |- context[?x :: ?y ++ [b] ++ _] ] => repeat rewrite (app_comm_cons y)
-    | [ |- context[?x ++ ?y ++ [b] ++ _] ] => repeat rewrite (app_assoc x)
-    | [ |- context[_ ++ ?a :: ?b :: ?x] ] => replace (a :: b :: x) with ([a; b] ++ x) by equality
-    | [ |- replace _ _ (?a :: ?b :: ?x) _ ] => replace (a :: b :: x) with ([a; b] ++ x) by equality
-    end;
-    try match goal with
-    | [ |- replace [] _ _ (?x ++ [b] ++ ?y) ] => replace (x ++ y) with (x ++ [] ++ y) by equality
-    | [ |- replace [] _ _ ([b] ++ ?y) ] => replace y with ([] ++ y) by equality
-    end;
-    eauto
-  | [ |- _ ] => trivial
-  end.
-
 Lemma trcl_split {L : Set} : forall (X Y : traversal_seq L) T,
   transitive_closure T (X ++ Y) <->
   exists (X' Y' : traversal_seq L), T (X' ++ Y')
@@ -528,16 +511,8 @@ Proof.
   induct 1; eauto.
   intros.
   apply replace_decomp in H0; apply replace_decomp in H2; first_order; subst; simplify.
-(* questions: 
-  1: I seem to need this lemma because the order of quantifiers is wrong in tr_closure_preserves_sl for the induction. Is there a better way to do this?
-  2: Can I automate it better?
-*)
   repeat decompose_list; simplify;
-  eapply TrClosureContract;
-  replacement(Traversal a c);
-  simplify;
-  eapply IHtransitive_closure;
-  replacement (Traversal a0 a0).
+  eapply TrClosureContract with (a1 := a) (b0 := b) (c0 := c); eauto 10.
 Qed.
 
 
@@ -554,9 +529,6 @@ Proof.
   
   apply replace_decomp in H1; first_order; subst; simplify.
   repeat decompose_list; eauto.
-  eapply TrClosureContract;
-  replacement (Traversal a c);
-  eauto.
 Qed.
 
 Lemma sl_closure_preserves_tr' : forall {L} (T : traversal_seq L -> Prop), transitive T ->
@@ -566,12 +538,7 @@ Proof.
   induct 1; eauto.
   intros.
   apply replace_decomp in H0; apply replace_decomp in H2; first_order; subst; simplify.
-  repeat decompose_list; simplify; eauto;
-  eapply SLClosureAddLoop;
-  replacement (Traversal a a);
-  eapply IHself_loop_closure;
-  simplify;
-  replacement (Traversal a0 c).
+  repeat decompose_list; simplify; eauto 10.
 Qed.
 
 Lemma sl_closure_preserves_tr : forall {L : Set} (T : traversal_seq L -> Prop),
@@ -587,9 +554,6 @@ Proof.
   
   apply replace_decomp in H1; first_order; subst; simplify.
   repeat decompose_list; eauto.
-  eapply SLClosureAddLoop;
-  replacement (Traversal a a);
-  eauto.
 Qed.
 
 Lemma pr_closure_preserves_tr' : forall {L} (T : traversal_seq L -> Prop), transitive T ->
@@ -691,6 +655,4 @@ Proof.
   eauto.
   
   eapply Hsl; simplify; eauto.
-  rewrite (cons_app_1 _ (lift_traversal_seq _ X)).
-  replace (lift_traversal_seq (fun _ : L => y) X) with ([] ++ (lift_traversal_seq (fun _ : L => y) X)) by equality; eauto.
 Defined.

@@ -1,5 +1,5 @@
 main:
-	$(CMD) Gadgets.v
+	$(CMD) Gizmos.v
 	$(CMD) Simulations.v
 	$(CMD) ClosedClasses.v
 
