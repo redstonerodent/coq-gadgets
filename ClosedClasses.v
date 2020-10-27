@@ -1,4 +1,4 @@
-Require Import Frap.Frap Gadgets Simulations.
+Require Import Frap.Frap Gizmos Simulations.
 
 Definition simulation_closed (class : locState -> Prop) :=
   forall (g : locState), class ~~> g -> class g.

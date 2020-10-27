@@ -1,4 +1,4 @@
-Require Import Frap.Frap Gadgets.
+Require Import Frap.Frap Gizmos.
 
 Definition inl_t {L L' : Set} (X : traversal L) : traversal (L + L') :=
   match X with
@@ -413,11 +413,7 @@ Proof.
   
   repeat interleave_simp.
   apply InterleaveWitness with (X := Traversal entrance exit0 :: X'0) (Y0 := Y); interleave_helper.
-  eapply H with (X := _); [ .. | eauto ].
-  replacement (Traversal entrance exit0).
   apply InterleaveWitness with (X := X0) (Y := Traversal entrance exit0 :: Y'0); interleave_helper.
-  eapply H0 with (X := _); [ .. | eauto ].
-  replacement (Traversal entrance exit0).
 
   invert H1.
   invert H2; simplify.
@@ -425,12 +421,10 @@ Proof.
   change (step (interleave T T') (lift_traversal_seq inl [a]) (x ++ Traversal a0 c :: x0)).
   rewrite interleave_step_l.
   eapply IHX; eauto.
-  replacement (Traversal a0 c).
   econstructor; eauto; trivial.
   change (step (interleave T T') (lift_traversal_seq inr [a]) (x ++ Traversal a0 c :: x0)).
   rewrite interleave_step_r. 
   eapply IHX; eauto.
-  replacement (Traversal a0 c).
   econstructor; eauto; trivial.
 Qed.
 
@@ -466,16 +460,10 @@ Proof.
   invert H2.
   cases a0.
   apply InterleaveWitness with (X1 := Traversal l l :: X0) (Y0 := Y); eauto.
-  eapply H; [ .. | eauto ]; replacement (Traversal l l).
-  
   repeat (interleave_simp; eauto).
   
-
-  interleave_simp; subst.
   apply InterleaveWitness with (Y0 := Traversal l l :: Y) (X1 := X0); eauto.
-  eapply H0; [ .. | eauto ]; replacement (Traversal l l).
-  interleave_helper.
-  
+  repeat (interleave_simp; eauto).
   
   invert H2.
   invert H4;
@@ -483,12 +471,10 @@ Proof.
   change (step (interleave T T') (lift_traversal_seq inl [a]) (x ++ Traversal a0 a0 :: x0)).
   rewrite interleave_step_l. 
   eapply IHX; eauto.
-  replacement (Traversal a0 a0).
   econstructor; eauto; trivial.
   change (step (interleave T T') (lift_traversal_seq inr [a]) (x ++ Traversal a0 a0 :: x0)).
   rewrite interleave_step_r. 
   eapply IHX; eauto.
-  replacement (Traversal a0 a0).
   econstructor; eauto; trivial.
 Qed.
 
@@ -508,9 +494,9 @@ Hint Extern 1 =>
   | [ |- _ [] ] => apply Hne
   end : core.
 
-Definition tensor_product {L L' : Set} (g : state L) (g' : state L') : state (L+L').
+Definition tensor_product {L L' : Set} (g : gizmo L) (g' : gizmo L') : gizmo (L+L').
 Proof.
-  apply State with 
+  apply Gizmo with 
       (locs := sum L L')
       (legal := interleave g g').
   - unfold prefix_closed.
@@ -740,10 +726,10 @@ Proof.
       eauto.
 Qed.
 
-Definition quotient {L L' : Set} (g : state L') (f : surjection L' L) : state L.
+Definition quotient {L L' : Set} (g : gizmo L') (f : surjection L' L) : gizmo L.
 Proof.
   intros.
-  apply State with (locs := L) (legal := transitive_closure (induced_image f g)).
+  apply Gizmo with (locs := L) (legal := transitive_closure (induced_image f g)).
   - apply tr_closure_preserves_pr.
     unfold prefix_closed; intros.
     invert H.
@@ -835,11 +821,11 @@ Proof.
     eapply IHX with (T' := (step T' [Traversal (f' entrance0) (f' exit0)])); eauto.
 Qed.
 
-Definition substate {L L' : Set} (g : state L') (f : injection L L') : state L.
+Definition subgizmo {L L' : Set} (g : gizmo L') (f : injection L L') : gizmo L.
   (* I'm assuming f is injective, which might not be the best definition *)
 Proof.
   intros.
-  apply State with (locs := L) (legal := induced_preimage f g);
+  apply Gizmo with (locs := L) (legal := induced_preimage f g);
     [ .. | constructor; simplify; apply (Hne g)];
     [ unfold prefix_closed | unfold transitive | unfold self_loops ];
     intros;
@@ -852,21 +838,19 @@ Proof.
     rewrite map_app in *;
     simplify.
   eauto using (Hpr g).
-  eapply (Htr g); eauto;
-  replacement (Traversal (f a) (f c)).
-  eapply (Hsl g); eauto;
-  replacement (Traversal (f a) (f a)).
+  eapply (Htr g); eauto.
+  eapply (Hsl g); eauto.
 Defined.
 
 Notation "g (+) g'" := (tensor_product g g') (at level 50, left associativity).
 Notation "g /~ f" := (quotient g f) (at level 45, left associativity).
-Notation "g |_ f" := (substate g f) (at level 45, left associativity).
+Notation "g |_ f" := (subgizmo g f) (at level 45, left associativity).
 Notation "f [+] f'" := (sum_surj f f') (at level 50, left associativity).
 Notation "f <+> f'" := (sum_inj f f') (at level 50, left associativity).
 Notation "f >>->> f'" := (compose_surj f f') (at level 60, right associativity).
 Notation "f >->-> f'" := (compose_inj f f') (at level 60, right associativity).
 
-Lemma tensor_product_comm {L L'} : forall (g : state L) (g' : state L'),
+Lemma tensor_product_comm {L L'} : forall (g : gizmo L) (g' : gizmo L'),
   g (+) g' == g' (+) g.
 Proof.
   simplify.
@@ -880,7 +864,7 @@ Proof.
   eapply InterleaveWitness; eauto.
 Defined.
 
-Lemma tensor_product_assoc {L M N} : forall (g : state L) (h : state M) (i : state N),
+Lemma tensor_product_assoc {L M N} : forall (g : gizmo L) (h : gizmo M) (i : gizmo N),
   g (+) (h (+) i) == (g (+) h) (+) i.
 Proof.
   simplify.
@@ -932,10 +916,10 @@ Proof.
   equality.
 Defined.
 
-Definition empty_state := indiscrete_on (Fin.t 0).
+Definition empty_gizmo := indiscrete_on (Fin.t 0).
 
-Lemma tensor_product_id_r {L} : forall (g : state L),
-  g (+) empty_state == g.
+Lemma tensor_product_id_r {L} : forall (g : gizmo L),
+  g (+) empty_gizmo == g.
 Proof.
   intro.
   apply Isomorphism with (f_iso := sum_0_r) (f'_iso := inl);
@@ -952,8 +936,8 @@ Proof.
   eauto.
 Defined.
 
-Lemma tensor_product_id_l {L} : forall (g : state L),
-  empty_state (+) g == g.
+Lemma tensor_product_id_l {L} : forall (g : gizmo L),
+  empty_gizmo (+) g == g.
 Proof.
   intro.
   eapply isomorphic_trans.
@@ -961,7 +945,7 @@ Proof.
   apply tensor_product_id_r.
 Defined.
 
-Lemma quotient_quotient : forall {L M N : Set} (g : state L) (f : L ->> M) (f' : M ->> N),
+Lemma quotient_quotient : forall {L M N : Set} (g : gizmo L) (f : L ->> M) (f' : M ->> N),
   g /~ f /~ f' === g /~ (f' >>->> f).
 Proof.
   unfold identical; propositional; simplify.
@@ -985,7 +969,7 @@ Proof.
   eapply lift_replace; assumption.
 Defined.
 
-Lemma quotient_identity {L} : forall (g : state L),
+Lemma quotient_identity {L} : forall (g : gizmo L),
   g /~ (id_surj L) === g.
 Proof.
   unfold identical; intros.
@@ -999,7 +983,7 @@ Proof.
   rewrite lift_id; assumption.
 Defined.
 
-Lemma substate_substate : forall {L M N : Set} (g : state N) (f : M >-> N) (f' : L >-> M),
+Lemma subgizmo_subgizmo : forall {L M N : Set} (g : gizmo N) (f : M >-> N) (f' : L >-> M),
   g |_ f |_ f' === g |_ (f >->-> f').
 Proof.
   unfold identical; intros.
@@ -1010,7 +994,7 @@ Proof.
   rewrite lift_compose in *; assumption.
 Defined.
 
-Lemma substate_identity {L} : forall (g : state L),
+Lemma subgizmo_identity {L} : forall (g : gizmo L),
   g |_ (id_inj L) === g.
 Proof.
   unfold identical; intros.
@@ -1020,7 +1004,7 @@ Proof.
   trivial.
 Defined.
 
-Lemma tensor_product_quotient {L L' M M' : Set} : forall (g : state L) (g' : state L') (f : L ->> M) (f' : L' ->> M'),
+Lemma tensor_product_quotient {L L' M M' : Set} : forall (g : gizmo L) (g' : gizmo L') (f : L ->> M) (f' : L' ->> M'),
   g /~ f (+) g' /~ f' === (g (+) g') /~ (f [+] f').
 Proof.
   unfold identical; intros.
@@ -1028,7 +1012,7 @@ Proof.
   apply interleave_trcl_image.
 Defined.
 
-Lemma tensor_product_substate  {L L' M M' : Set} : forall (g : state M) (g' : state M') (f : L >-> M) (f' : L' >-> M'),
+Lemma tensor_product_subgizmo  {L L' M M' : Set} : forall (g : gizmo M) (g' : gizmo M') (f : L >-> M) (f' : L' >-> M'),
   g |_ f (+) g' |_ f' === (g (+) g') |_ (f <+> f').
 Proof.
   unfold identical; intros.
@@ -1044,7 +1028,7 @@ Defined.
 Definition extend_from_subset {A S B extend_: Set} (i : S >-> A) (f : S -> B) : A -> B + complement i.
 Admitted.*)
 
-(*Lemma quotient_substate : forall {L L' : Set} (g : state) (f : L >-> g) (f' : _ ->> L'),
+(*Lemma quotient_subgizmo : forall {L L' : Set} (g : gizmo) (f : L >-> g) (f' : _ ->> L'),
   exists (S : Set) (F : g ->> S) (F' : L' >-> S),
   g |_ f /~ f' == g /~ F |_ F'.
 Proof.*)
@@ -1057,7 +1041,7 @@ Proof.*)
   invert H.*)
 (*Admitted.*)
 
-Lemma tensor_product_isomorphic {L L' M M'} : forall (g : state L) (g' : state L') (h : state M) (h' : state M'),
+Lemma tensor_product_isomorphic {L L' M M'} : forall (g : gizmo L) (g' : gizmo L') (h : gizmo M) (h' : gizmo M'),
   g == g' ->
   h == h' ->
   g (+) h == g' (+) h'.
@@ -1083,7 +1067,7 @@ Proof.
   eapply interleaving_lift; eauto.
 Defined.
 
-Lemma tensor_product_identical {L M} : forall (g g' : state L) (h h' : state M),
+Lemma tensor_product_identical {L M} : forall (g g' : gizmo L) (h h' : gizmo M),
   g === g' ->
   h === h' ->
   g (+) h === g' (+) h'.
@@ -1095,7 +1079,7 @@ Proof.
   eauto.
 Qed. 
 
-Lemma quotient_isomorphic {L L' M : Set} : forall (g : state L) (g' : state L') (q : L ->> M) (q' : L' ->> M),
+Lemma quotient_isomorphic {L L' M : Set} : forall (g : gizmo L) (g' : gizmo L') (q : L ->> M) (q' : L' ->> M),
   (* g == g', and ... *)
   forall (iso : g == g'),
   (* ... the isomorphism sends q to q' *)
@@ -1125,7 +1109,7 @@ Proof.
   assumption.
 Qed.
 
-Lemma substate_isomorphic {L M M' : Set} : forall (g : state M) (g' : state M') (i : L >-> M) (i' : L >-> M'),
+Lemma subgizmo_isomorphic {L M M' : Set} : forall (g : gizmo M) (g' : gizmo M') (i : L >-> M) (i' : L >-> M'),
   (* g == g', and ... *)
   forall (iso : g == g'),
   (* ... the isomorphism sends i to i' *)
@@ -1146,7 +1130,7 @@ Proof.
   apply (H_iso_iff iso); assumption.
 Qed.
 
-Definition isomorphic_surj {L M} (g : state L) (h : state M) : g == h -> (L ->> M).
+Definition isomorphic_surj {L M} (g : gizmo L) (h : gizmo M) : g == h -> (L ->> M).
 Proof.
   intro.
   apply Surjection with (f_surj := f_iso H).
@@ -1155,7 +1139,7 @@ Proof.
   eauto using H_iso_r.
 Defined.
 
-Definition isomorphic_inj {L M} (g : state L) (h : state M) : g == h -> (L >-> M).
+Definition isomorphic_inj {L M} (g : gizmo L) (h : gizmo M) : g == h -> (L >-> M).
 Proof.
   intro.
   apply Injection with (f_inj := f_iso H).
@@ -1164,9 +1148,9 @@ Proof.
   equality.
 Defined.
 
-Fixpoint tensor_product_multi (gs : list locState) : locState := match gs with
-  | [] => LocState empty_state
-  | g :: gs' => LocState (g (+) tensor_product_multi gs')
+Fixpoint tensor_product_multi (gs : list locGizmo) : locGizmo := match gs with
+  | [] => LocGizmo empty_gizmo
+  | g :: gs' => LocGizmo (g (+) tensor_product_multi gs')
 end.
 
 Notation "((+)) g" := (tensor_product_multi g) (at level 30, no associativity).
@@ -1200,31 +1184,31 @@ Qed.
 
 Hint Resolve Forall_app : core.
 
-Inductive simulates (class : locState -> Prop) : locState -> Prop :=
-  | SimulatesTrivial : simulates class (LocState empty_state)
-  | SimulatesSelf : forall g : locState, class g -> simulates class g
+Inductive simulates (class : locGizmo -> Prop) : locGizmo -> Prop :=
+  | SimulatesTrivial : simulates class (LocGizmo empty_gizmo)
+  | SimulatesSelf : forall g : locGizmo, class g -> simulates class g
   | SimulatesTensorProduct : forall g g',
       simulates class g ->
       simulates class g' ->
-      simulates class (LocState (g (+) g'))
-  | SimulatesQuotient : forall {L : Set} (g : locState) (f : locs g ->> L),
+      simulates class (LocGizmo (g (+) g'))
+  | SimulatesQuotient : forall {L : Set} (g : locGizmo) (f : locs g ->> L),
       simulates class g ->
-      simulates class (LocState (g /~ f))
-  | SimulatesSubstate : forall {L : Set} (g : locState) (f : L >-> locs g),
+      simulates class (LocGizmo (g /~ f))
+  | SimulatesSubgizmo : forall {L : Set} (g : locGizmo) (f : L >-> locs g),
       simulates class g ->
-      simulates class (LocState (g |_ f))
-  | SimulatesIdentical : forall {L : Set} (g g' : state L),
-      simulates class (LocState g) ->
+      simulates class (LocGizmo (g |_ f))
+  | SimulatesIdentical : forall {L : Set} (g g' : gizmo L),
+      simulates class (LocGizmo g) ->
       g === g' ->
-      simulates class (LocState g').
+      simulates class (LocGizmo g').
 
 Hint Constructors simulates : core.
 
 Notation "c ~~> g" := (simulates c g) (at level 70, no associativity).
 
-Record simple_simulation class {L : Set} (g : state L) := SimpleSimulation {
+Record simple_simulation class {L : Set} (g : gizmo L) := SimpleSimulation {
   sim_locs : Set;
-  sim_gs : list locState;
+  sim_gs : list locGizmo;
   sim_q : locs (((+)) sim_gs) ->> sim_locs;
   sim_i : L >-> sim_locs;
   sim_H_class : Forall class sim_gs;
@@ -1244,21 +1228,21 @@ Proof.
   invert H; assumption.
 Defined.
 
-Definition simple_sufficient {L : Set} : forall class (g : state L),
-  simple_simulation class g -> class ~~> (LocState g).
+Definition simple_sufficient {L : Set} : forall class (g : gizmo L),
+  simple_simulation class g -> class ~~> (LocGizmo g).
 Proof.
   intros.
   invert X.
   eapply SimulatesIdentical.
   2: eassumption.
-  apply (SimulatesSubstate class (LocState (((+)) sim_gs0 /~ sim_q0))).
+  apply (SimulatesSubgizmo class (LocGizmo (((+)) sim_gs0 /~ sim_q0))).
   apply SimulatesQuotient.
   apply simulates_multi.
   assumption.
 Qed.
 
-Lemma simulates_order {L : Set} : forall (class : locState -> Prop) (g : state L),
-  class ~~> LocState g ->  exists (_ : simple_simulation class g), True.
+Lemma simulates_order {L : Set} : forall (class : locGizmo -> Prop) (g : gizmo L),
+  class ~~> LocGizmo g ->  exists (_ : simple_simulation class g), True.
 Proof.
   intros.
   induct H;
@@ -1266,7 +1250,7 @@ Proof.
   | [ A : class ~~> ?g, B : context[?g=_] |- _ ] => specialize (B (locs g) g)
   end;
   repeat match goal with
-  | [ x : locState |- _ ] => destruct x as [? x]
+  | [ x : locGizmo |- _ ] => destruct x as [? x]
   end;
   simplify; propositional;
   repeat match goal with
@@ -1278,13 +1262,13 @@ Proof.
   eexists; trivial.
   admit.
   - apply SimpleSimulation with
-      (sim_gs := [LocState g])
+      (sim_gs := [LocGizmo g])
       (sim_q := sum_0_r_surj)
       (sim_i := id_inj _);
     eauto.
     simplify.
-    apply identical_trans with (h := (g (+) empty_state) /~ sum_0_r_surj).
-    apply substate_identity.
+    apply identical_trans with (h := (g (+) empty_gizmo) /~ sum_0_r_surj).
+    apply subgizmo_identity.
     apply identical_trans with (h := g /~ id_surj _).
     apply quotient_isomorphic with (iso := tensor_product_id_r _); eauto.
     apply quotient_identity.
@@ -1299,11 +1283,11 @@ Proof.
       /~ (sim_q0 [+] sim_q1)
       |_ (sim_i0 <+> sim_i1)).
     apply identical_symm.
-    apply substate_isomorphic with (iso := identical_isomorphic(quotient_quotient _ _ _)); eauto.
+    apply subgizmo_isomorphic with (iso := identical_isomorphic(quotient_quotient _ _ _)); eauto.
     apply identical_trans with (h := (((+)) sim_gs0 (+) ((+)) sim_gs1) 
       /~ (sim_q0 [+] sim_q1)
       |_ (sim_i0 <+> sim_i1)).
-    eapply substate_isomorphic.
+    eapply subgizmo_isomorphic.
     Unshelve.
     4: eapply identical_isomorphic, quotient_isomorphic.
     1-2: equality.
@@ -1317,16 +1301,16 @@ Proof.
       |_ (sim_i0 <+> sim_i1)).
       
     apply identical_symm.
-    apply substate_isomorphic with (iso := identical_isomorphic (tensor_product_quotient _ _ _ _)); eauto.
+    apply subgizmo_isomorphic with (iso := identical_isomorphic (tensor_product_quotient _ _ _ _)); eauto.
     eapply identical_trans.
     apply identical_symm.
-    apply tensor_product_substate.
+    apply tensor_product_subgizmo.
     eauto.
     apply tensor_product_identical; eauto.
   - (*apply SimpleSimulation with
       (sim_gs := sim_gs0)
       (sim_q := )*)
-    (* requires quotient_substate *)
+    (* requires quotient_subgizmo *)
     admit.
   - apply SimpleSimulation with
       (sim_gs := sim_gs0)
@@ -1335,8 +1319,8 @@ Proof.
     eauto.
     eapply identical_trans.
     apply identical_symm.
-    apply substate_substate.
-    apply substate_isomorphic with (iso := identical_isomorphic sim_H_works0); eauto.
+    apply subgizmo_subgizmo.
+    apply subgizmo_isomorphic with (iso := identical_isomorphic sim_H_works0); eauto.
   - apply SimpleSimulation with
       (sim_gs := sim_gs0)
       (sim_q := sim_q0)
@@ -1344,7 +1328,7 @@ Proof.
     eauto using identical_trans.
 Admitted.
 
-Lemma simulates_isomorphic : forall c (g g' : locState),
+Lemma simulates_isomorphic : forall c (g g' : locGizmo),
   g == g' ->
   c ~~> g ->
   c ~~> g'.
@@ -1370,13 +1354,13 @@ Proof.
   invert x.
 Defined.
 
-Definition all_simulate_empty : forall (class : locState -> Prop) g,
+Definition all_simulate_empty : forall (class : locGizmo -> Prop) g,
   class g ->
-  class ~~> LocState (indiscrete_on (Fin.t 0)).
+  class ~~> LocGizmo (indiscrete_on (Fin.t 0)).
 Proof.
   intros.
   eapply SimulatesIdentical.
-  apply SimulatesSubstate with (f := inj_0 _).
+  apply SimulatesSubgizmo with (f := inj_0 _).
   apply SimulatesSelf; eassumption.
   unfold identical; propositional; simplify; trivial.
   constructor.
@@ -1385,7 +1369,7 @@ Proof.
   invert entrance.
 Defined.
 
-Lemma simulates_trans : forall (c c' : locState -> Prop) g,
+Lemma simulates_trans : forall (c c' : locGizmo -> Prop) g,
   (forall h, c' h -> c ~~> h) ->
   c' ~~> g ->
   c ~~> g.
