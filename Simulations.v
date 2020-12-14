@@ -378,7 +378,7 @@ Proof.
   eapply IHX; eauto.
 Qed.
 
-Lemma interleave_nonempty_l' : forall {L L' : Set} (X : traversal_seq (L+L')) T T',
+(*Lemma interleave_nonempty_l' : forall {L L' : Set} (X : traversal_seq (L+L')) T T',
   prefix_closed T ->
   interleave T T' X ->
   T [].
@@ -394,7 +394,7 @@ Lemma interleave_nonempty_r' : forall {L L' : Set} (X : traversal_seq (L+L')) T 
 Proof.
   intros.
   apply interleave_nonempty_r in H0; first_order.
-Qed.
+Qed.*)
 
 Lemma interleave_transitive' : forall {L L' : Set} (X Y : traversal_seq (L+L')) T T' a b c,
   transitive T ->
@@ -489,21 +489,20 @@ Proof.
   eapply interleave_self_loops'; eauto.
 Qed.
 
-Hint Extern 1 =>
+(*Hint Extern 1 =>
   match goal with
   | [ |- _ [] ] => apply Hne
-  end : core.
+  end : core.*)
 
 Definition tensor_product {L L' : Set} (g : gizmo L) (g' : gizmo L') : gizmo (L+L').
 Proof.
   apply Gizmo with 
       (locs := sum L L')
       (legal := interleave g g').
-  - unfold prefix_closed.
+  (*- unfold prefix_closed.
     invert 1.
     induct H2.
     cases X; try discriminate; interleave_helper.
-    (*eapply InterleaveWitness.*)
     cases X; [cases Y | .. ]; try discriminate; invert H3.
     interleave_helper.
     specialize (IHinterleaving (traverse g [a] (Hpr g [a] X' H0)) g' X Y); propositional.
@@ -511,15 +510,15 @@ Proof.
     cases X; [cases Y | .. ]; try discriminate; invert H3.
     interleave_helper.
     specialize (IHinterleaving g (traverse g' [a] (Hpr g' [a] Y' H1)) X Y); propositional.
-    interleave_helper.
+    interleave_helper.*)
   - apply interleave_transitive.
     exact (Htr g).
     exact (Htr g').
   - apply interleave_self_loops.
     exact (Hsl g).
     exact (Hsl g').
-  - unfold non_empty. 
-    interleave_helper.
+(*  - unfold non_empty. 
+    interleave_helper.*)
 Defined.
 
 Record surjection (A B : Set) := Surjection {
@@ -730,13 +729,13 @@ Definition quotient {L L' : Set} (g : gizmo L') (f : surjection L' L) : gizmo L.
 Proof.
   intros.
   apply Gizmo with (locs := L) (legal := transitive_closure (induced_image f g)).
-  - apply tr_closure_preserves_pr.
+  (*- apply tr_closure_preserves_pr.
     unfold prefix_closed; intros.
     invert H.
     apply lift_split in H0; invert H0; invert H; propositional; subst.
     constructor.
     pose proof (Hpr g).
-    eauto.
+    eauto.*)
   - eauto.
   - apply tr_closure_preserves_sl.
     unfold self_loops; intros.
@@ -748,9 +747,9 @@ Proof.
     replace (_ ++ _) with (lift_traversal_seq f (x2 ++ [Traversal x x] ++ x3)) by (unfold lift_traversal_seq; rewrite map_app; equality).
     constructor.
     eapply (Hsl g); eauto.
-  - unfold non_empty.
+  (*- unfold non_empty.
     replace [] with (lift_traversal_seq f []) by equality.
-    eauto.
+    eauto.*)
 Defined.
 
 Inductive induced_preimage {L L' : Set} (f : L' -> L) (T : traversal_seq L -> Prop) : traversal_seq L' -> Prop :=
@@ -826,8 +825,8 @@ Definition subgizmo {L L' : Set} (g : gizmo L') (f : injection L L') : gizmo L.
 Proof.
   intros.
   apply Gizmo with (locs := L) (legal := induced_preimage f g);
-    [ .. | constructor; simplify; apply (Hne g)];
-    [ unfold prefix_closed | unfold transitive | unfold self_loops ];
+    (*[ .. | constructor; simplify; apply (Hne g)];*)
+    [ (*unfold prefix_closed | *)unfold transitive | unfold self_loops ];
     intros;
     constructor;
     repeat match goal with
@@ -837,7 +836,7 @@ Proof.
     unfold lift_traversal_seq in *;
     rewrite map_app in *;
     simplify.
-  eauto using (Hpr g).
+  (*eauto using (Hpr g).*)
   eapply (Htr g); eauto.
   eapply (Hsl g); eauto.
 Defined.
@@ -1354,7 +1353,8 @@ Proof.
   invert x.
 Defined.
 
-Definition all_simulate_empty : forall (class : locGizmo -> Prop) g,
+Definition all_simulate_empty : forall (class : locGizmo -> Prop) (g : locGizmo),
+  g [] ->
   class g ->
   class ~~> LocGizmo (indiscrete_on (Fin.t 0)).
 Proof.
