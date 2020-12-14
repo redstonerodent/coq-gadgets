@@ -48,6 +48,28 @@ Proof.
   eapply simulates_trans; eauto.
 Qed.
 
+Lemma simulates_more : forall (c c' : locGizmo -> Prop) g,
+  c ~~> g ->
+  (forall g' : locGizmo, c g' -> c' g') ->
+  c' ~~> g.
+Proof.
+  eauto using simulates_trans.
+Qed.
+
+Lemma closed_intersect : forall c c',
+  simulation_closed c ->
+  simulation_closed c' ->
+  simulation_closed (fun x => c x /\ c' x).
+Proof.
+  unfold simulation_closed;
+  propositional;
+  [ apply H | apply H0 ];
+  eapply simulates_more;
+  try apply H1;
+  first_order.
+Qed.
+
+
 (* gadget classes *)
 
 Definition unchanging (g : locGizmo) := g [] /\ forall X Y : traversal_seq (locs g), g X /\ g Y <-> g (X ++ Y).
@@ -146,16 +168,16 @@ Definition mr_realize {I L : Set} (f : I -> traversal_seq L) (mr : maybe_reverse
     end.
 
 (*
-  represents an 'algebraic' class 
-  elements of alg_index_set are variables for traversal sequences
+  represents an 'implication property' 
+  elements of imp_index_set are variables for traversal sequences
   given instantiations for these variables,
-    alg_antecedents is some concatenations of them, and
-    alg_consequent represents a concatenation of them and their reverses
+    imp_antecedents is some concatenations of them, and
+    imp_consequent represents a concatenation of them and their reverses
 *)
-Record algebraic_class_rep := AlgClass {
-  alg_index_set : Set;
-  alg_antecedents : list alg_index_set -> Prop;
-  alg_consequent : list (maybe_reversed alg_index_set)
+Record imp_prop_rep := ImpProp {
+  imp_index_set : Set;
+  imp_antecedents : list imp_index_set -> Prop;
+  imp_consequent : list (maybe_reversed imp_index_set)
 }.
 
 (*
@@ -164,12 +186,15 @@ Record algebraic_class_rep := AlgClass {
   if all of the antecedents are legal,
   then the consequent is legal
 *)
-Definition class_from_alg_rep (rep : algebraic_class_rep) (g : locGizmo) : Prop := match rep with
-  | AlgClass i antes conseq => forall (f : i -> traversal_seq (locs g)),
+Definition class_from_imp_rep (rep : imp_prop_rep) (g : locGizmo) : Prop := match rep with
+  | ImpProp i antes conseq => forall (f : i -> traversal_seq (locs g)),
       (forall (ante : list i), antes ante -> g (concat (map f ante))) ->
       g (concat (map (mr_realize f) conseq))
   end.
 (* this class should be closed if every variable is in at most (exactly?) one antecedent *)
+
+Inductive zero :=
+  .
 
 Inductive one :=
   | one_A.
@@ -179,11 +204,27 @@ Inductive two :=
   | two_B.
 
 
-Definition reversible_alg := AlgClass two
+Definition unchanging_imp_1 := ImpProp zero
+  (fun x => False)
+  [].
+
+Definition unchanging_imp_2 := ImpProp two
+  (fun x => x = [two_A] \/ x = [two_B])
+  [forwards _ two_A; forwards _ two_B].
+
+Definition unchanging_imp_3 := ImpProp two
+  (fun x => x = [two_A; two_B])
+  [forwards _ two_A].
+
+Definition unchanging_imp_4 := ImpProp two
+  (fun x => x = [two_A; two_B])
+  [forwards _ two_B].
+
+Definition reversible_imp := ImpProp two
   (fun x => x = [two_A] \/ x = [two_B])
   [forwards _ two_A; backwards _ two_A; forwards _ two_B].
 
-Lemma reversible_equivalent : forall g, reversible g <-> class_from_alg_rep reversible_alg g.
+Lemma reversible_equivalent : forall g, reversible g <-> class_from_imp_rep reversible_imp g.
 Proof.
   unfold reversible; propositional; simplify.
   pose proof (H0 [two_A]); simplify; propositional.
@@ -198,7 +239,7 @@ Proof.
   propositional; subst; simplify; assumption.
 Qed.
 
-Definition reusable_alg := AlgClass one
+Definition reusable_imp := ImpProp one
   (fun x => x = [one_A])
   [forwards _ one_A; forwards _ one_A].
 
@@ -331,6 +372,39 @@ Proof.
     induct X; simplify; eauto; constructor; invert H0.
     destruct a; assumption.
     eauto.
+Qed.
+
+Lemma unchanging_characterization_imp : forall g, unchanging g <-> 
+  (
+  class_from_imp_rep unchanging_imp_1 g /\
+  class_from_imp_rep unchanging_imp_2 g /\
+  class_from_imp_rep unchanging_imp_3 g /\
+  class_from_imp_rep unchanging_imp_4 g
+  ).
+Proof.
+  unfold unchanging; simplify; propositional.
+  apply H1; split.
+  specialize (H [two_A]); simplify; propositional.
+  specialize (H [two_B]); simplify; propositional.
+  
+  1-2: specialize (H [two_A; two_B]); simplify; propositional; apply H1 in H2; propositional.
+  
+  apply H0 with (f := fun _ => []); propositional.
+  specialize H with (f := fun x => match x with
+    | two_A => X
+    | two_B => Y 
+    end); simplify;
+  apply H; propositional; subst; simplify; assumption.
+  specialize H1 with (f := fun x => match x with
+    | two_A => X
+    | two_B => Y 
+    end); simplify;
+  apply H1; propositional; subst; simplify; assumption.
+  specialize H3 with (f := fun x => match x with
+    | two_A => X
+    | two_B => Y 
+    end); simplify;
+  apply H3; propositional; subst; simplify; assumption.
 Qed.
 
 Lemma discrete_characterization : forall g,
@@ -486,24 +560,24 @@ Proof.
     apply H; apply H0; assumption.
 Qed.
 
-Lemma alg_class_closed : forall (alg_class : algebraic_class_rep),
-  forall (s : alg_index_set alg_class -> list (alg_index_set alg_class)), 
-    (forall (i : alg_index_set alg_class), alg_antecedents alg_class (s i) /\
-         (forall (A : list (alg_index_set alg_class)),
-              alg_antecedents alg_class A ->
+Lemma imp_prop_closed : forall (imp_prop : imp_prop_rep),
+  forall (s : imp_index_set imp_prop -> list (imp_index_set imp_prop)), 
+    (forall (i : imp_index_set imp_prop), imp_antecedents imp_prop (s i) /\
+         (forall (A : list (imp_index_set imp_prop)),
+              imp_antecedents imp_prop A ->
               A = s i <->
               In i A)) ->
-  simulation_closed (class_from_alg_rep alg_class).
+  simulation_closed (class_from_imp_rep imp_prop).
 Proof.
   intros.
-  destruct alg_class; unfold class_from_alg_rep; simplify.
+  destruct imp_prop; unfold class_from_imp_rep; simplify.
   apply closure_induction; simplify; propositional.
   - specialize (H0 (fun x => restrict_l (f x))).
     specialize (H1 (fun x => restrict_r (f x))).
 
     exists 
-      (concat (map (mr_realize (fun x : alg_index_set0 => restrict_l (f x))) alg_consequent0))
-      (concat (map (mr_realize (fun x : alg_index_set0 => restrict_r (f x))) alg_consequent0)).
+      (concat (map (mr_realize (fun x : imp_index_set0 => restrict_l (f x))) imp_consequent0))
+      (concat (map (mr_realize (fun x : imp_index_set0 => restrict_r (f x))) imp_consequent0)).
     apply H0.
     intros;
     specialize (H2 ante); propositional;
@@ -519,7 +593,7 @@ Proof.
     invert H4;
     apply interleaving_restrict_r in H6; equality.
     
-    assert (forall (i : alg_index_set0), interleaving (restrict_l (f i)) (restrict_r (f i)) (f i)).
+    assert (forall (i : imp_index_set0), interleaving (restrict_l (f i)) (restrict_r (f i)) (f i)).
       intro.
       specialize (H i); propositional.
       specialize (H2 (s i)); propositional.
@@ -537,17 +611,17 @@ Proof.
       equality.
 
     clear H; clear H0; clear H1; clear H2.
-    induct alg_consequent0; simplify.
+    induct imp_consequent0; simplify.
     interleave_helper.
     apply interleaving_app.
     cases a; simplify; eauto.
-    apply IHalg_consequent0; eauto.
+    apply IHimp_consequent0; eauto.
   - (* seems to require choice: I need to pick a specific preimage (under f0 and trcl) of each variable's instatiation *)
     admit.
   - specialize (H0 (fun x => lift_traversal_seq f (f0 x))).
-    assert (forall ante : list alg_index_set0,
-        alg_antecedents0 ante ->
-        g (concat (map (fun x : alg_index_set0 => lift_traversal_seq f (f0 x)) ante))).
+    assert (forall ante : list imp_index_set0,
+        imp_antecedents0 ante ->
+        g (concat (map (fun x : imp_index_set0 => lift_traversal_seq f (f0 x)) ante))).
       intros.
       specialize (H1 ante); propositional.
       invert H3.
@@ -574,17 +648,43 @@ Corollary reversible_closed' : simulation_closed reversible.
 Proof.
   eapply closed_extensionality.
   apply reversible_equivalent.
-  apply alg_class_closed with (s := fun x => [x]).
-  unfold reversible_alg; simplify; propositional.
+  apply imp_prop_closed with (s := fun x => [x]).
+  unfold reversible_imp; simplify; propositional.
   cases i; equality.
   1,3: rewrite H; constructor; trivial.
   all: subst; invert H; trivial; invert H0.
 Qed.
 
-Corollary reusable_closed : simulation_closed (class_from_alg_rep reusable_alg).
+(* todo: make a tactic for this *)
+Lemma unchanging_closed' : simulation_closed unchanging.
 Proof.
-  apply alg_class_closed with (s := fun x => [x]).
-  unfold reusable_alg; simplify; propositional.
+  eapply closed_extensionality.
+  apply unchanging_characterization_imp.
+  repeat apply closed_intersect.
+  - apply imp_prop_closed with (s := fun _ => []).
+    simplify.
+    invert i.
+  - apply imp_prop_closed with (s := fun x => [x]).
+    simplify; propositional; subst.
+    cases i; equality.
+    1,3: constructor; equality.
+    all: invert H; [equality | invert H0].
+  - apply imp_prop_closed with (s := fun _ => [two_A; two_B]).
+    simplify; propositional; subst.
+    cases i.
+    2: apply in_cons.
+    all: constructor; equality.
+  - apply imp_prop_closed with (s := fun _ => [two_A; two_B]).
+    simplify; propositional; subst.
+    cases i.
+    2: apply in_cons.
+    all: constructor; equality.
+Qed.
+
+Corollary reusable_closed : simulation_closed (class_from_imp_rep reusable_imp).
+Proof.
+  apply imp_prop_closed with (s := fun x => [x]).
+  unfold reusable_imp; simplify; propositional.
   cases i; equality.
   rewrite H0; constructor; trivial.
   subst; invert H0; trivial; invert H.
