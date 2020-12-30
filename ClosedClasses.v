@@ -1,5 +1,28 @@
 Require Import Frap.Frap Gizmos Simulations.
 
+Lemma Fin_cases : forall n (f : Fin.t n),
+    match n return Fin.t n -> Prop with
+    | O => fun _ => False
+    | _ => fun f => f = Fin.F1 \/ exists f', f = Fin.FS f'
+    end f.
+Proof.
+  destruct f; eauto.
+Qed.
+
+Lemma singleton : forall x : Fin.t 1, x = Fin.F1.
+Proof.
+  intro.
+  destruct (Fin_cases _ x).
+  - assumption.
+  - destruct H.
+    destruct (Fin_cases _ x0).
+Qed.
+
+Fixpoint InOnce {A : Type} (a : A) (l : list A) : Prop := match l with
+  | [] => False
+  | b :: m => (b = a -> ~ In a m) /\ (b <> a -> InOnce a m)
+  end.
+
 Definition simulation_closed (class : locGizmo -> Prop) :=
   forall (g : locGizmo), class ~~> g -> class g.
 
@@ -191,57 +214,54 @@ Definition class_from_imp_rep (rep : imp_prop_rep) (g : locGizmo) : Prop := matc
       (forall (ante : list i), antes ante -> g (concat (map f ante))) ->
       g (concat (map (mr_realize f) conseq))
   end.
-(* this class should be closed if every variable is in at most (exactly?) one antecedent *)
+(* this class should be closed if each variable appears exactly once in an antecedent [imp_prop_closed] *)
+(* "at most once" should suffice, but the proof relies on them all occurring *)
+(* any implication property should have a representation with each variable exactly once *)
 
-Inductive zero :=
-  .
-
-Inductive one :=
-  | one_A.
-
-Inductive two :=
-  | two_A
-  | two_B.
-
-
-Definition unchanging_imp_1 := ImpProp zero
+(* g [] *)
+Definition unchanging_imp_1 := ImpProp (Fin.t 0)
   (fun x => False)
   [].
 
-Definition unchanging_imp_2 := ImpProp two
-  (fun x => x = [two_A] \/ x = [two_B])
-  [forwards _ two_A; forwards _ two_B].
+(* g A -> g B -> g AB *)
+Definition unchanging_imp_2 := ImpProp (Fin.t 2)
+  (fun x => x = [Fin.F1] \/ x = [Fin.FS Fin.F1])
+  [forwards _ Fin.F1; forwards _ (Fin.FS Fin.F1)].
 
-Definition unchanging_imp_3 := ImpProp two
-  (fun x => x = [two_A; two_B])
-  [forwards _ two_A].
+(* g AB -> g A *)
+Definition unchanging_imp_3 := ImpProp (Fin.t 2)
+  (fun x => x = [Fin.F1; Fin.FS Fin.F1])
+  [forwards _ Fin.F1].
 
-Definition unchanging_imp_4 := ImpProp two
-  (fun x => x = [two_A; two_B])
-  [forwards _ two_B].
+(* g AB -> g B *)
+Definition unchanging_imp_4 := ImpProp (Fin.t 2)
+  (fun x => x = [Fin.F1; Fin.FS Fin.F1])
+  [forwards _ (Fin.FS Fin.F1)].
 
-Definition reversible_imp := ImpProp two
-  (fun x => x = [two_A] \/ x = [two_B])
-  [forwards _ two_A; backwards _ two_A; forwards _ two_B].
+(* g A -> g B -> g AA^B *)
+Definition reversible_imp := ImpProp (Fin.t 2)
+  (fun x => x = [Fin.F1] \/ x = [Fin.FS Fin.F1])
+  [forwards _ Fin.F1; backwards _ Fin.F1; forwards _ (Fin.FS Fin.F1)].
 
 Lemma reversible_equivalent : forall g, reversible g <-> class_from_imp_rep reversible_imp g.
 Proof.
   unfold reversible; propositional; simplify.
-  pose proof (H0 [two_A]); simplify; propositional.
-  pose proof (H0 [two_B]); simplify; propositional.
+  pose proof (H0 [Fin.F1]); simplify; propositional.
+  pose proof (H0 [Fin.FS Fin.F1]); simplify; propositional.
   eauto.
   specialize (H (fun x => match x with
-    | two_A => X
-    | two_B => Y
+    | Fin.F1 => X
+    | Fin.FS _ => Y
     end)).
   simplify.
   apply H.
   propositional; subst; simplify; assumption.
 Qed.
 
-Definition reusable_imp := ImpProp one
-  (fun x => x = [one_A])
-  [forwards _ one_A; forwards _ one_A].
+(* g X -> g XX *)
+Definition reusable_imp := ImpProp (Fin.t 1)
+  (fun x => x = [Fin.F1])
+  [forwards _ Fin.F1; forwards _ Fin.F1].
 
 Lemma unchanging_characterization : forall g,
   unchanging g <-> exists (f : traversal (locs g) -> Prop), forall X, g X <-> Forall f X.
@@ -384,25 +404,25 @@ Lemma unchanging_characterization_imp : forall g, unchanging g <->
 Proof.
   unfold unchanging; simplify; propositional.
   apply H1; split.
-  specialize (H [two_A]); simplify; propositional.
-  specialize (H [two_B]); simplify; propositional.
+  specialize (H [Fin.F1]); simplify; propositional.
+  specialize (H [Fin.FS Fin.F1]); simplify; propositional.
   
-  1-2: specialize (H [two_A; two_B]); simplify; propositional; apply H1 in H2; propositional.
+  1-2: specialize (H [Fin.F1; Fin.FS Fin.F1]); simplify; propositional; apply H1 in H2; propositional.
   
   apply H0 with (f := fun _ => []); propositional.
   specialize H with (f := fun x => match x with
-    | two_A => X
-    | two_B => Y 
+    | Fin.F1 => X
+    | Fin.FS _ => Y 
     end); simplify;
   apply H; propositional; subst; simplify; assumption.
   specialize H1 with (f := fun x => match x with
-    | two_A => X
-    | two_B => Y 
+    | Fin.F1 => X
+    | Fin.FS _ => Y 
     end); simplify;
   apply H1; propositional; subst; simplify; assumption.
   specialize H3 with (f := fun x => match x with
-    | two_A => X
-    | two_B => Y 
+    | Fin.F1 => X
+    | Fin.FS _ => Y 
     end); simplify;
   apply H3; propositional; subst; simplify; assumption.
 Qed.
@@ -414,7 +434,7 @@ Proof.
   simplify.
   enough (forall X : traversal_seq (locs g),
       self_loop_closure (transitive_closure
-              (fun x : traversal_seq (locs g) => False \/ x = [])) X <->
+              (fun x : traversal_seq (locs g) => x = [])) X <->
       Forall
         (fun t : traversal (locs g) => match t with
          | Traversal a b => a = b end) X) by first_order.
@@ -512,18 +532,73 @@ Proof.
   unfold simulation_closed; intro.
   assert (indiscrete ~~> (LocGizmo (discrete_on (Fin.t 2)))).
   apply simulates_isomorphic with (g := LocGizmo (indiscrete_on (Fin.t 1) (+) indiscrete_on (Fin.t 1))).
-  eapply Isomorphism with (f_iso := fun x => match x with
-    | inl _ => Fin.F1
-    | inr _ => Fin.FS Fin.F1
-    end).
-  Unshelve.
-  6: intro; invert H0; [ exact (inl Fin.F1) | exact (inr Fin.F1) ].
-  all: simplify.
-  cases l;
-  unfold eq_rec_r;
-  simplify;
-  f_equal.
-Admitted.
+  - apply Isomorphism with (f_iso := fun x => match x with
+      | inl _ => Fin.F1
+      | inr _ => Fin.FS Fin.F1
+      end)
+      (f'_iso := fun x => match x with
+          | Fin.F1 => inl Fin.F1
+          | Fin.FS _ => inr Fin.F1
+          end);
+    intros.
+    cases l;
+    rewrite (singleton t); equality.
+    destruct (Fin_cases _ r); subst; simplify; eauto.
+    invert H0.
+    rewrite (singleton x); equality.
+    
+    pose proof (discrete_characterization (LocGizmo (discrete_on (Fin.t 2)))); simplify.
+    assert (discrete
+         {|
+         locs := Fin.t 2;
+         l_gizmo := discrete_on (Fin.t 2) |}).
+    unfold discrete, identical.
+    simplify; easy.
+    rewrite H0 in H1.
+    rewrite H1.
+    clear.
+    propositional.
+    induct X.
+    interleave_helper.
+    invert H.
+    propositional.
+    invert H.
+    cases a; cases entrance; cases exit; simplify; try discriminate.
+    exists (Traversal t t0 :: X0) Y; interleave_helper.
+    exists X0 (Traversal t t0 :: Y); interleave_helper.
+
+    invert H.
+    induct H2; subst; simplify; eauto;
+    cases a; simplify; eauto.
+  
+  - apply SimulatesTensorProduct with
+      (g := LocGizmo (indiscrete_on (Fin.t 1)))
+      (g' := LocGizmo (indiscrete_on (Fin.t 1)));
+    apply SimulatesSelf;
+    unfold indiscrete, identical; simplify; easy.
+  
+  - apply H in H0.
+    unfold indiscrete, identical in H0; simplify.
+    specialize (H0 [Traversal Fin.F1 (Fin.FS Fin.F1)]).
+    propositional.
+    apply sl_closure_monotonic with (T' := fun x : traversal_seq (Fin.t 2) => x = []) in H0.
+
+    apply sl_closure_minimal with (T' := fun x : traversal_seq (Fin.t 2) => Forall (fun t => match t with Traversal a b => a=b end) x) in H0.
+    
+    invert H0; discriminate.
+
+    unfold self_loops; simplify.
+    apply replace_decomp in H1; first_order; subst; simplify.
+    apply Forall_app; apply Forall_app in H2; propositional; eauto.
+    
+    simplify; subst; constructor.
+
+    clear; simplify.
+    induct H; trivial.
+    subst.
+    induct H; eauto;
+    apply app_eq_nil in x; propositional; subst; equality.
+Qed.
 
 Lemma reversible_closed : simulation_closed reversible.
 Proof.
@@ -562,11 +637,12 @@ Qed.
 
 Lemma imp_prop_closed : forall (imp_prop : imp_prop_rep),
   forall (s : imp_index_set imp_prop -> list (imp_index_set imp_prop)), 
-    (forall (i : imp_index_set imp_prop), imp_antecedents imp_prop (s i) /\
-         (forall (A : list (imp_index_set imp_prop)),
+    (forall (i : imp_index_set imp_prop), 
+        imp_antecedents imp_prop (s i) /\
+        InOnce i (s i) /\
+        (forall (A : list (imp_index_set imp_prop)),
               imp_antecedents imp_prop A ->
-              A = s i <->
-              In i A)) ->
+              In i A <-> A = s i)) ->
   simulation_closed (class_from_imp_rep imp_prop).
 Proof.
   intros.
@@ -597,17 +673,17 @@ Proof.
       intro.
       specialize (H i); propositional.
       specialize (H2 (s i)); propositional.
-      specialize (H4 (s i)); propositional.
+      specialize (H5 (s i)); propositional.
       apply In_decomp in H2; first_order.
-      rewrite H2 in H.
-      repeat rewrite map_app in H.
-      repeat rewrite concat_app in H.
-      invert H; first_order.
-      apply interleaving_app' in H7; first_order.
-      apply interleaving_app' in H9; first_order.
+      rewrite H2 in H4.
+      repeat rewrite map_app in H4.
+      repeat rewrite concat_app in H4.
+      invert H4; first_order.
+      apply interleaving_app' in H8; first_order.
+      apply interleaving_app' in H10; first_order.
       simplify.
-      specialize (interleaving_restrict_l _ _ _ H11);
-      specialize (interleaving_restrict_r _ _ _ H11);
+      specialize (interleaving_restrict_l _ _ _ H12);
+      specialize (interleaving_restrict_r _ _ _ H12);
       equality.
 
     clear H; clear H0; clear H1; clear H2.
@@ -650,9 +726,11 @@ Proof.
   apply reversible_equivalent.
   apply imp_prop_closed with (s := fun x => [x]).
   unfold reversible_imp; simplify; propositional.
-  cases i; equality.
-  1,3: rewrite H; constructor; trivial.
-  all: subst; invert H; trivial; invert H0.
+  destruct (Fin_cases _ i); try equality.
+  invert H.
+  rewrite (singleton x); equality.
+  
+  all: subst; simplify; equality.
 Qed.
 
 (* todo: make a tactic for this *)
@@ -666,26 +744,27 @@ Proof.
     invert i.
   - apply imp_prop_closed with (s := fun x => [x]).
     simplify; propositional; subst.
-    cases i; equality.
-    1,3: constructor; equality.
-    all: invert H; [equality | invert H0].
-  - apply imp_prop_closed with (s := fun _ => [two_A; two_B]).
-    simplify; propositional; subst.
-    cases i.
-    2: apply in_cons.
-    all: constructor; equality.
-  - apply imp_prop_closed with (s := fun _ => [two_A; two_B]).
-    simplify; propositional; subst.
-    cases i.
-    2: apply in_cons.
-    all: constructor; equality.
+    destruct (Fin_cases _ i); try equality.
+    invert H; rewrite (singleton x); equality.
+    all: simplify; equality.
+  - apply imp_prop_closed with (s := fun _ => [Fin.F1; Fin.FS Fin.F1]).
+    simplify; propositional; subst; try discriminate; simplify.
+    destruct (Fin_cases _ i); try equality.
+    invert H1; rewrite (singleton x) in H0; equality.
+    destruct (Fin_cases _ i); try equality.
+    invert H; rewrite (singleton x); equality.
+  - apply imp_prop_closed with (s := fun _ => [Fin.F1; Fin.FS Fin.F1]).
+    simplify; propositional; subst; try discriminate; simplify.
+    destruct (Fin_cases _ i); try equality.
+    invert H1; rewrite (singleton x) in H0; equality.
+    destruct (Fin_cases _ i); try equality.
+    invert H; rewrite (singleton x); equality.
 Qed.
 
 Corollary reusable_closed : simulation_closed (class_from_imp_rep reusable_imp).
 Proof.
   apply imp_prop_closed with (s := fun x => [x]).
   unfold reusable_imp; simplify; propositional.
-  cases i; equality.
-  rewrite H0; constructor; trivial.
-  subst; invert H0; trivial; invert H.
+  rewrite (singleton i); equality.
+  all: subst; simplify; equality.
 Qed.

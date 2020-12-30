@@ -378,24 +378,6 @@ Proof.
   eapply IHX; eauto.
 Qed.
 
-(*Lemma interleave_nonempty_l' : forall {L L' : Set} (X : traversal_seq (L+L')) T T',
-  prefix_closed T ->
-  interleave T T' X ->
-  T [].
-Proof.
-  intros.
-  apply interleave_nonempty_l in H0; first_order.
-Qed.
-
-Lemma interleave_nonempty_r' : forall {L L' : Set} (X : traversal_seq (L+L')) T T',
-  prefix_closed T' ->
-  interleave T T' X ->
-  T' [].
-Proof.
-  intros.
-  apply interleave_nonempty_r in H0; first_order.
-Qed.*)
-
 Lemma interleave_transitive' : forall {L L' : Set} (X Y : traversal_seq (L+L')) T T' a b c,
   transitive T ->
   transitive T' ->
@@ -489,36 +471,17 @@ Proof.
   eapply interleave_self_loops'; eauto.
 Qed.
 
-(*Hint Extern 1 =>
-  match goal with
-  | [ |- _ [] ] => apply Hne
-  end : core.*)
-
 Definition tensor_product {L L' : Set} (g : gizmo L) (g' : gizmo L') : gizmo (L+L').
 Proof.
   apply Gizmo with 
       (locs := sum L L')
       (legal := interleave g g').
-  (*- unfold prefix_closed.
-    invert 1.
-    induct H2.
-    cases X; try discriminate; interleave_helper.
-    cases X; [cases Y | .. ]; try discriminate; invert H3.
-    interleave_helper.
-    specialize (IHinterleaving (traverse g [a] (Hpr g [a] X' H0)) g' X Y); propositional.
-    interleave_helper.
-    cases X; [cases Y | .. ]; try discriminate; invert H3.
-    interleave_helper.
-    specialize (IHinterleaving g (traverse g' [a] (Hpr g' [a] Y' H1)) X Y); propositional.
-    interleave_helper.*)
   - apply interleave_transitive.
     exact (Htr g).
     exact (Htr g').
   - apply interleave_self_loops.
     exact (Hsl g).
     exact (Hsl g').
-(*  - unfold non_empty. 
-    interleave_helper.*)
 Defined.
 
 Record surjection (A B : Set) := Surjection {
@@ -729,13 +692,6 @@ Definition quotient {L L' : Set} (g : gizmo L') (f : surjection L' L) : gizmo L.
 Proof.
   intros.
   apply Gizmo with (locs := L) (legal := transitive_closure (induced_image f g)).
-  (*- apply tr_closure_preserves_pr.
-    unfold prefix_closed; intros.
-    invert H.
-    apply lift_split in H0; invert H0; invert H; propositional; subst.
-    constructor.
-    pose proof (Hpr g).
-    eauto.*)
   - eauto.
   - apply tr_closure_preserves_sl.
     unfold self_loops; intros.
@@ -747,9 +703,6 @@ Proof.
     replace (_ ++ _) with (lift_traversal_seq f (x2 ++ [Traversal x x] ++ x3)) by (unfold lift_traversal_seq; rewrite map_app; equality).
     constructor.
     eapply (Hsl g); eauto.
-  (*- unfold non_empty.
-    replace [] with (lift_traversal_seq f []) by equality.
-    eauto.*)
 Defined.
 
 Inductive induced_preimage {L L' : Set} (f : L' -> L) (T : traversal_seq L -> Prop) : traversal_seq L' -> Prop :=
@@ -825,8 +778,7 @@ Definition subgizmo {L L' : Set} (g : gizmo L') (f : injection L L') : gizmo L.
 Proof.
   intros.
   apply Gizmo with (locs := L) (legal := induced_preimage f g);
-    (*[ .. | constructor; simplify; apply (Hne g)];*)
-    [ (*unfold prefix_closed | *)unfold transitive | unfold self_loops ];
+    [ unfold transitive | unfold self_loops ];
     intros;
     constructor;
     repeat match goal with
@@ -836,7 +788,6 @@ Proof.
     unfold lift_traversal_seq in *;
     rewrite map_app in *;
     simplify.
-  (*eauto using (Hpr g).*)
   eapply (Htr g); eauto.
   eapply (Hsl g); eauto.
 Defined.
@@ -1018,27 +969,6 @@ Proof.
   simplify.
   apply interleave_preimage.
 Defined.
-
-(*Record complement {A S : Set} (i : S >-> A) : Set := Complement {
-  x_comp : A;
-  H_comp : forall (x : S), ~ i x = x_comp
-}.
-
-Definition extend_from_subset {A S B extend_: Set} (i : S >-> A) (f : S -> B) : A -> B + complement i.
-Admitted.*)
-
-(*Lemma quotient_subgizmo : forall {L L' : Set} (g : gizmo) (f : L >-> g) (f' : _ ->> L'),
-  exists (S : Set) (F : g ->> S) (F' : L' >-> S),
-  g |_ f /~ f' == g /~ F |_ F'.
-Proof.*)
-(*  intros.
-  do 3 eexists.
-  exists (fun x : L' => x), (fun x : L' => x); constructor; eauto.
-  propositional; simplify.
-  invert H.
-  induct H0.
-  invert H.*)
-(*Admitted.*)
 
 Lemma tensor_product_isomorphic {L L' M M'} : forall (g : gizmo L) (g' : gizmo L') (h : gizmo M) (h' : gizmo M'),
   g == g' ->

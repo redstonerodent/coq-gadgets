@@ -25,9 +25,6 @@ Inductive replace {L : Set} (A B : list L) : list L -> list L -> Prop :=
     -> replace A B (X ++ Z) (Y ++ Z).
 
 (* conditions for gadgethood *)
-(*Definition prefix_closed {L} (T : list L -> Prop) : Prop := 
-  forall (X Y: list L), 
-  T (X ++ Y) -> T(X).*)
 
 Definition transitive {L} (T : traversal_seq L -> Prop) : Prop := 
   forall (X Y: traversal_seq L) (a b c : L),
@@ -40,9 +37,6 @@ Definition self_loops {L} (T : traversal_seq L -> Prop) : Prop :=
   replace [] [Traversal a a] X Y ->
   T X ->
   T Y.
-
-(*Definition non_empty {L} (T : traversal_seq L -> Prop) : Prop := 
-  T nil.*)
 
 Lemma replace0 : forall (L : Set) (A B : list L) (x : L) (xs : list L),
     replace A B [] [x]
@@ -67,10 +61,8 @@ Hint Resolve replace0 replace2 : core.
 
 Record gizmo (locs : Set) : Type := Gizmo {
   legal :> traversal_seq locs -> Prop;
-  (*Hpr : prefix_closed legal;*)
   Htr : transitive legal;
   Hsl : self_loops legal;
-  (*Hne : non_empty legal*)
 }.
 
 Record locGizmo : Type := LocGizmo {
@@ -81,7 +73,7 @@ Record locGizmo : Type := LocGizmo {
 Definition step {L} (T : traversal_seq L -> Prop) (t : traversal_seq L) (X : traversal_seq L) : Prop :=
   T (t ++ X).
 
-Hint Unfold (*prefix_closed*) transitive self_loops (*non_empty*) step : core.
+Hint Unfold transitive self_loops step : core.
 
 Lemma step_monotonic : forall {L : Set} (T T' : traversal_seq L -> Prop),
   (forall Y : traversal_seq L, T Y -> T' Y) ->
@@ -102,24 +94,8 @@ Proof.
   eauto.
 Qed.
 
-(*Lemma step_pr : forall {L : Set} (T : traversal_seq L -> Prop) t,
-  prefix_closed T -> prefix_closed (step T t).
-Proof.
-  unfold prefix_closed; unfold step; simplify.
-  rewrite app_assoc in *.
-  eauto.
-Qed.
-*)
-(*Lemma step_ne : forall {L : Set} (T : traversal_seq L -> Prop) t,
-  T t <-> non_empty (step T t).
-Proof.
-  unfold non_empty, step; simplify.
-  rewrite app_nil_r.
-  tauto.
-Qed.*)
-
 Definition traverse {L : Set} (g : gizmo L) (X : traversal_seq L) :=
-  Gizmo (*(step_pr X (Hpr g))*) (step_tr X (Htr g)) (step_sl X (Hsl g)) (*(proj1 (step_ne g X) p)*).
+  Gizmo (step_tr X (Htr g)) (step_sl X (Hsl g)).
 
 (* lift functions from locations to traversal sequences *)
 Definition lift_traversal_seq {L L' : Set} (f : L -> L') : traversal_seq L -> traversal_seq L' :=
@@ -238,7 +214,7 @@ Proof.
   rewrite lift_id; eauto.
 Defined.
 
-(* this is an equivalence relation *)
+(* these are equivalence relations *)
 Definition isomorphic_refl {L : Set} : forall (g : gizmo L), g == g.
 Proof.
   intro.
@@ -310,37 +286,6 @@ Lemma cons_app_1 : forall {L} (a : L) X,
 Proof.
   equality.
 Qed.
-
-
-(* closure under prefixes *)
-(*Inductive prefix_closed_closure {L : Set} (T : traversal_seq L -> Prop) : traversal_seq L -> Prop :=
-  | PrClosureExtends : forall X, T X -> prefix_closed_closure T X
-  | PrClosurePrefix : forall X Y,
-      prefix_closed_closure T (X ++ Y) ->
-      prefix_closed_closure T X.
-
-Hint Constructors prefix_closed_closure : core.
-
-Lemma pr_closure_closed : forall {L} (T : traversal_seq L -> Prop),
-  prefix_closed (prefix_closed_closure T).
-Proof.
-  eauto.
-Qed.
-
-Lemma pr_closure_minimal : forall {L : Set} X (T T' : traversal_seq L -> Prop),
-  prefix_closed T' ->
-  (forall Y, T Y -> T' Y) ->
-  prefix_closed_closure T X -> T' X.
-Proof.
-  induct 1; eauto.
-Qed.
-
-Lemma pr_closure_monotonic : forall {L : Set} (X : traversal_seq L) (T T' : traversal_seq L -> Prop),
-  (forall Y : traversal_seq L, T Y -> T' Y) ->
-  prefix_closed_closure T X -> prefix_closed_closure T' X.
-Proof.
-  induct 1; eauto.
-Qed.*)
 
 (* closure under adding self-loops *)
 Inductive self_loop_closure {L : Set} (T : traversal_seq L -> Prop) : traversal_seq L -> Prop :=
@@ -521,15 +466,6 @@ Proof.
   eauto using tr_closure_preserves_sl'.
 Qed.
 
-(*Lemma tr_closure_preserves_pr : forall {L : Set} (T : traversal_seq L -> Prop),
-  prefix_closed T -> prefix_closed (transitive_closure T).
-Proof.
-  unfold prefix_closed; induct 1; eauto.
-  
-  apply replace_decomp in H1; first_order; subst; simplify.
-  repeat decompose_list; eauto.
-Qed.*)
-
 Lemma sl_closure_preserves_tr' : forall {L} (T : traversal_seq L -> Prop), transitive T ->
   forall X, self_loop_closure T X ->
   forall Y a b c, replace [Traversal a b ; Traversal b c] [Traversal a c] X Y -> self_loop_closure T Y.
@@ -546,42 +482,7 @@ Proof.
   eauto using sl_closure_preserves_tr'.
 Qed.
 
-(*Lemma sl_closure_preserves_pr : forall {L : Set} (T : traversal_seq L -> Prop),
-  prefix_closed T -> prefix_closed (self_loop_closure T).
-Proof.
-  unfold prefix_closed; induct 1; eauto.
-  
-  apply replace_decomp in H1; first_order; subst; simplify.
-  repeat decompose_list; eauto.
-Qed.
-
-Lemma pr_closure_preserves_tr' : forall {L} (T : traversal_seq L -> Prop), transitive T ->
-  forall X, prefix_closed_closure T X ->
-  forall Y a b c, replace [Traversal a b ; Traversal b c] [Traversal a c] X Y -> prefix_closed_closure T Y.
-Proof. 
-  induct 1; eauto.
-Qed.
-
-Lemma pr_closure_preserves_tr : forall {L : Set} (T : traversal_seq L -> Prop),
-  transitive T -> transitive (prefix_closed_closure T).
-Proof.
-  eauto using pr_closure_preserves_tr'.
-Qed.*)
-
-(*Lemma pr_closure_preserves_sl' : forall {L} (T : traversal_seq L -> Prop), self_loops T ->
-  forall X, prefix_closed_closure T X ->
-  forall Y a, replace [] [Traversal a a] X Y -> prefix_closed_closure T Y.
-Proof. 
-  induct 1; eauto.
-Qed.
-
-Lemma pr_closure_preserves_sl : forall {L : Set} (T : traversal_seq L -> Prop),
-  self_loops T -> self_loops (prefix_closed_closure T).
-Proof.
-  eauto using pr_closure_preserves_sl'.
-Qed.*)
-
-Hint Resolve tr_closure_preserves_sl (*tr_closure_preserves_pr*) sl_closure_preserves_tr (*sl_closure_preserves_pr*) (*pr_closure_preserves_tr*) (*pr_closure_preserves_sl*) : core.
+Hint Resolve tr_closure_preserves_sl sl_closure_preserves_tr : core.
 
 Lemma trcl_slcl_comm : forall {L : Set} (T : traversal_seq L -> Prop),
   forall X : traversal_seq L,
@@ -620,15 +521,14 @@ Proof.
   equality.
 Defined.
 
-(* names come from old notion *)
 Definition minimal_gizmo_with {L : Set} (T : traversal_seq L -> Prop) : gizmo L.
 Proof.
-  apply Gizmo with (legal := self_loop_closure (transitive_closure (fun x => T x \/ x = [])));
-  (*unfold non_empty;*) eauto.
+  apply Gizmo with (legal := self_loop_closure (transitive_closure T));
+  eauto.
 Defined.
 
-(* discrete (i.e. minimally-connected) gadget with locations S *)
-Definition discrete_on (S : Set) : gizmo S := minimal_gizmo_with (fun x : traversal_seq S => False).
+(* discrete (i.e. allowing just self-loops) gizmo with locations S *)
+Definition discrete_on (S : Set) : gizmo S := minimal_gizmo_with (fun x : traversal_seq S => x = []).
 
 Definition discrete_refl : forall (S : Set) X,
   indiscrete_on S == traverse (indiscrete_on S) X.
@@ -643,21 +543,3 @@ Proof.
   apply Gizmo with (legal := fun _ => False);
   eauto.
 Defined.
-
-
-(*Definition unique_1_loc_gizmo {L L' : Set} : forall (g : gizmo L) (g' : gizmo L') (x : L) (y : L'),
-  (forall x', x' = x) ->
-  (forall y', y' = y) ->
-  g == g'.
-Proof.
-  intros.
-  apply Isomorphism with (f_iso := fun _ => y) (f'_iso := fun _ => x); try equality.
-  propositional; clear H1; induct X;
-  try apply Hne;
-  destruct a.
-  rewrite (H entrance0), (H exit0).
-  eapply Hsl; eauto.
-  rewrite (cons_app_1 _ X).
-  replace X with ([] ++ X) by equality.
-  eapply Hsl; simplify; eauto.
-Defined.*)
